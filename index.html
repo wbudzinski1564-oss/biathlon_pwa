@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Biathlon & Fencing Scorer OCR PWA</title>
+    <!-- Bootstrap 5 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="manifest" href="./pwa/manifest.json">
+    <meta name="theme-color" content="#121212">
+    <style>
+        body { background-color: #121212; color: #e0e0e0; font-family: sans-serif; }
+        .camera-container { position: relative; width: 100%; max-width: 640px; margin: 0 auto; background: #000; border-radius: 8px; overflow: hidden; }
+        video, canvas { width: 100%; height: auto; display: block; }
+        #cv-canvas { position: absolute; top: 0; left: 0; pointer-events: none; }
+        .hud-card { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; padding: 15px; margin-bottom: 15px; }
+    </style>
+</head>
+<body>
+    <nav class="navbar navbar-dark bg-dark mb-4">
+        <div class="container-fluid">
+            <span class="navbar-brand mb-0 h1">?? Fencing & Biathlon Scorer OCR PWA</span>
+            <span id="sync-status-banner" class="badge bg-secondary">Offline Ready</span>
+        </div>
+    </nav>
+
+    <div class="container">
+        <!-- Control Panel / Camera Stream -->
+        <div class="row">
+            <div class="col-lg-8 mb-4">
+                <div class="hud-card">
+                    <h4>Live Camera & CV Scanner</h4>
+                    <div class="mb-3">
+                        <button id="start-camera-btn" class="btn btn-primary me-2">Start Camera</button>
+                        <button id="calibrate-btn" class="btn btn-warning">Calibrate White/Black</button>
+                    </div>
+                    <div class="camera-container">
+                        <video id="camera-stream" autoplay playsinline muted></video>
+                        <canvas id="cv-canvas"></canvas>
+                    </div>
+                </div>
+            </div>
+
+            <!-- HUD & Settings -->
+            <div class="col-lg-4 mb-4">
+                <div class="hud-card">
+                    <h4>Bout HUD</h4>
+                    <ul class="list-unstyled">
+                        <li><strong>Lane:</strong> <span id="current-lane-display" class="badge bg-info text-dark">1</span></li>
+                        <li><strong>Hits:</strong> <span id="hud-hits" class="badge bg-success">0</span></li>
+                        <li><strong>Timer:</strong> <span id="hud-timer" class="badge bg-secondary">0.0s</span></li>
+                    </ul>
+                </div>
+
+                <div class="hud-card">
+                    <h4>Cloud Sync Settings</h4>
+                    <div class="mb-3">
+                        <label for="gas-url-input" class="form-label">Google Apps Script Web App URL</label>
+                        <input type="text" id="gas-url-input" class="form-control form-control-sm" placeholder="https://script.google.com/macros/s/.../exec">
+                    </div>
+                    <button id="save-url-btn" class="btn btn-sm btn-outline-light me-2">Save URL</button>
+                    <button id="sync-now-btn" class="btn btn-sm btn-success">Sync Now</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Bout History Log -->
+        <div class="row">
+            <div class="col-12">
+                <div class="hud-card">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h4 class="mb-0">Bout History Log</h4>
+                        <div>
+                            <button id="export-json-btn" class="btn btn-sm btn-outline-secondary me-2">Export JSON</button>
+                            <button id="export-csv-btn" class="btn btn-sm btn-outline-secondary">Export CSV</button>
+                        </div>
+                    </div>
+                    <div id="bout-history-list">
+                        <p class="text-muted">Loading saved bouts...</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Service Worker Registration -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('./sw.js')
+                    .then(reg => console.log('ServiceWorker registration successful with scope: ', reg.scope))
+                    .catch(err => console.log('ServiceWorker registration failed: ', err));
+            });
+        }
+    </script>
+
+    <!-- Tesseract.js Vendor -->
+    <script src="./vendor/tesseract.min.js"></script>
+    <!-- Main App Script -->
+    <script src="app.js"></script>
+</body>
+</html>
