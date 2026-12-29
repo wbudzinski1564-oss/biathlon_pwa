@@ -91,33 +91,33 @@ function initDB() {
 
 // Camera & Computer Vision
 async function startCameraAndCV() {
-    logDebug("Starting camera...");
+    logDebug("v4: Requesting camera...");
     videoElement = document.getElementById('camera-stream');
     canvasElement = document.getElementById('cv-canvas');
     if (!videoElement || !canvasElement) {
-        logDebug("Camera or canvas DOM elements missing.");
+        logDebug("v4 Error: Camera or canvas elements missing.");
         return;
     }
     canvasCtx = canvasElement.getContext('2d');
 
     try {
-        const constraints = {
-            video: {
-                facingMode: { ideal: 'environment' },
-                width: { ideal: 1280 },
-                height: { ideal: 720 }
-            },
+        const stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
             audio: false
-        };
-        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        });
         videoElement.srcObject = stream;
-        videoElement.setAttribute('playsinline', true);
+        videoElement.setAttribute('playsinline', 'true');
+        videoElement.setAttribute('autoplay', 'true');
+        videoElement.setAttribute('muted', 'true');
+
         await videoElement.play();
-        logDebug("Camera started successfully.");
+        logDebug("v4: Camera started successfully!");
         requestAnimationFrame(processVideoFrame);
     } catch (err) {
-        logDebug("Camera Error: " + err.message);
-        alert("Camera access failed: " + err.message);
+        const errStr = (err.name || "Error") + ": " + (err.message || err);
+        logDebug("v4 Camera Failed -> " + errStr);
+        console.error("Camera access failed:", err);
+        alert("Camera access failed: " + errStr);
     }
 }
 
@@ -512,3 +512,4 @@ document.addEventListener("DOMContentLoaded", () => {
 
     logDebug("All button event listeners bound successfully.");
 });
+
