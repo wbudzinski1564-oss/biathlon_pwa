@@ -91,17 +91,23 @@ function initDB() {
 
 // Camera & Computer Vision
 async function startCameraAndCV() {
-    logDebug("iOS v4.1: Requesting camera...");
+    logDebug("v5: Requesting camera permissions...");
+    
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        logDebug("v5 Error: getUserMedia not supported in this browser.");
+        alert("Camera API (getUserMedia) not supported in this browser/WebView. Please open in Safari or Chrome.");
+        return;
+    }
+
     videoElement = document.getElementById('camera-stream');
     canvasElement = document.getElementById('cv-canvas');
     if (!videoElement || !canvasElement) {
-        logDebug("iOS v4.1 Error: Video or canvas element missing.");
-        alert("Error: Video or canvas element missing.");
+        logDebug("v5 Error: Video or canvas element missing.");
         return;
     }
     canvasCtx = canvasElement.getContext('2d');
 
-    // Ensure iOS Safari required attributes
+    // Force iOS Safari required attributes
     videoElement.playsInline = true;
     videoElement.muted = true;
     videoElement.autoplay = true;
@@ -111,37 +117,37 @@ async function startCameraAndCV() {
 
     let stream = null;
     try {
+        // Try strict environment camera first
         try {
+            logDebug("v5: Trying facingMode: environment...");
             stream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: { ideal: 'environment' } },
+                video: { facingMode: 'environment' },
                 audio: false
             });
-        } catch (e1) {
-            logDebug("iOS v4.1: Environment facingMode failed (" + e1.name + "). Trying generic video...");
+        } catch (errEnv) {
+            logDebug("v5: Environment camera failed. Trying any video camera...");
             stream = await navigator.mediaDevices.getUserMedia({
                 video: true,
                 audio: false
             });
         }
 
-        videoElement.srcObject = stream;
-        
-        try {
-            await videoElement.play();
-            logDebug("iOS v4.1: Camera playing successfully!");
-        } catch (playErr) {
-            logDebug("iOS v4.1 play() warning: " + playErr.name + ": " + playErr.message);
-            // User interaction fallback
-            alert("Tap OK to activate video stream.");
-            await videoElement.play();
+        if (!stream) {
+            throw new Error("Could not acquire media stream.");
         }
 
+        videoElement.srcObject = stream;
+        logDebug("v5: Stream acquired. Calling video.play()...");
+        
+        await videoElement.play();
+        logDebug("v5: Camera running successfully!");
         requestAnimationFrame(processVideoFrame);
+
     } catch (err) {
-        const errStr = (err.name || "Error") + ": " + (err.message || err);
-        logDebug("iOS v4.1 Camera Failed -> " + errStr);
-        console.error("iOS camera access failed:", err);
-        alert("iOS Camera Error: " + errStr);
+        const errDetails = (err.name || "Error") + ": " + (err.message || err);
+        logDebug("v5 Camera Failed: " + errDetails);
+        console.error("Camera access failed:", err);
+        alert("Camera Error: " + errDetails + "\\n\\nPlease check iPhone Settings > Safari > Camera permissions.");
     }
 }
 
@@ -536,5 +542,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     logDebug("All button event listeners bound successfully.");
 });
+
 
 

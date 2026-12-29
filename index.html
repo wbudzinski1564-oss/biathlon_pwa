@@ -14,20 +14,20 @@
         video, canvas { width: 100%; height: auto; display: block; }
         #cv-canvas { position: absolute; top: 0; left: 0; pointer-events: none; }
         .hud-card { background: #1e1e1e; border: 1px solid #333; border-radius: 8px; padding: 15px; margin-bottom: 15px; }
-        #debug-status-bar { background: #222; border: 1px solid #444; color: #0ff; font-family: monospace; font-size: 12px; padding: 8px; border-radius: 4px; margin-bottom: 15px; max-height: 100px; overflow-y: auto; }
+        #debug-status-bar { background: #222; border: 1px solid #444; color: #0ff; font-family: monospace; font-size: 13px; padding: 10px; border-radius: 4px; margin-bottom: 15px; max-height: 120px; overflow-y: auto; }
     </style>
 </head>
 <body>
     <nav class="navbar navbar-dark bg-dark mb-4">
         <div class="container-fluid">
-            <span class="navbar-brand mb-0 h1">?? Fencing & Biathlon Scorer OCR PWA</span>
+            <span class="navbar-brand mb-0 h1">?? Fencing & Biathlon Scorer <span class="badge bg-warning text-dark ms-2">Build v5 iOS Fix</span></span>
             <span id="sync-status-banner" class="badge bg-secondary">Offline Ready</span>
         </div>
     </nav>
 
     <div class="container">
         <!-- On-Screen Debug Status Bar -->
-        <div id="debug-status-bar">System ready. Click any button to test handlers.</div>
+        <div id="debug-status-bar">v5 Ready. Tap Start Camera.</div>
 
         <!-- Control Panel / Camera Stream -->
         <div class="row">
@@ -39,7 +39,7 @@
                         <button id="calibrate-btn" class="btn btn-warning">Calibrate White/Black</button>
                     </div>
                     <div class="camera-container">
-                        <video id="camera-stream" autoplay playsinline muted></video>
+                        <video id="camera-stream" playsinline autoplay muted></video>
                         <canvas id="cv-canvas"></canvas>
                     </div>
                 </div>
