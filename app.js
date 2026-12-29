@@ -1,5 +1,5 @@
 // ==========================================
-// WORKER 1: OFFLINE OCR & COMPUTER VISION ENGINE
+// FENCING & BIATHLON OCR PWA - MAIN APP
 // ==========================================
 
 let videoElement = null;
@@ -10,7 +10,6 @@ let isScanningOCR = false;
 let manualOverride = false;
 let calibrationThreshold = 128;
 
-// ROIs
 let laneBoxROI = { x: 50, y: 50, w: 100, h: 50 };
 let targetROIs = [
     { id: 1, x: 50, y: 150, w: 40, h: 40, state: false, lastTransition: 0 },
@@ -28,12 +27,28 @@ let splitTimesLog = [];
 let lastHitTime = null;
 let inactivityTimer = null;
 
-async function initOCR() {
+let db = null;
+const DB_NAME = "FencingScorerDB";
+const STORE_NAME = "bouts";
+const DB_VERSION = 1;
+
+function logDebug(msg) {
+    console.log("[DEBUG]", msg);
+    const bar = document.getElementById("debug-status-bar");
+    if (bar) {
+        bar.textContent = "[" + new Date().toLocaleTimeString() + "] " + msg;
+    }
+}
+
+// Lazy Tesseract OCR Initialization
+async function getOCRWorker() {
+    if (ocrWorker) return ocrWorker;
+    if (typeof Tesseract === 'undefined') {
+        logDebug("Tesseract library not loaded.");
+        return null;
+    }
     try {
-        if (typeof Tesseract === 'undefined') {
-            console.warn("Tesseract not loaded globally. Skipping offline OCR worker init.");
-            return;
-        }
+        logDebug("Initializing Tesseract OCR lazily...");
         ocrWorker = await Tesseract.createWorker({
             workerPath: './vendor/worker.min.js',
             corePath: './vendor/core.js',
@@ -41,17 +56,48 @@ async function initOCR() {
         });
         await ocrWorker.loadLanguage('eng');
         await ocrWorker.initialize('eng');
-        console.log("Tesseract OCR initialized locally from ./vendor/");
+        logDebug("Tesseract OCR initialized successfully.");
+        return ocrWorker;
     } catch (err) {
-        console.error("Failed to initialize offline OCR:", err);
+        logDebug("OCR Init Error: " + err.message);
+        console.error("OCR Init Error:", err);
+        return null;
     }
 }
 
+// IndexedDB Initialization
+function initDB() {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        request.onerror = (event) => {
+            logDebug("IndexedDB error: " + event.target.error);
+            reject(event.target.error);
+        };
+        request.onsuccess = (event) => {
+            db = event.target.result;
+            logDebug("IndexedDB initialized.");
+            resolve(db);
+        };
+        request.onupgradeneeded = (event) => {
+            const database = event.target.result;
+            if (!database.objectStoreNames.contains(STORE_NAME)) {
+                const store = database.createObjectStore(STORE_NAME, { keyPath: "id", autoIncrement: true });
+                store.createIndex("timestamp", "timestamp", { unique: false });
+                store.createIndex("syncStatus", "syncStatus", { unique: false });
+            }
+        };
+    });
+}
+
+// Camera & Computer Vision
 async function startCameraAndCV() {
+    logDebug("Starting camera...");
     videoElement = document.getElementById('camera-stream');
     canvasElement = document.getElementById('cv-canvas');
-    if (!videoElement || !canvasElement) return;
-
+    if (!videoElement || !canvasElement) {
+        logDebug("Camera or canvas DOM elements missing.");
+        return;
+    }
     canvasCtx = canvasElement.getContext('2d');
 
     try {
@@ -67,10 +113,11 @@ async function startCameraAndCV() {
         videoElement.srcObject = stream;
         videoElement.setAttribute('playsinline', true);
         await videoElement.play();
+        logDebug("Camera started successfully.");
         requestAnimationFrame(processVideoFrame);
     } catch (err) {
-        console.error("Camera access failed:", err);
-        alert("Camera access failed: " + err.message + ". Please ensure camera permissions are granted.");
+        logDebug("Camera Error: " + err.message);
+        alert("Camera access failed: " + err.message);
     }
 }
 
@@ -84,19 +131,14 @@ function processVideoFrame() {
 
     try {
         canvasCtx.drawImage(videoElement, 0, 0, canvasElement.width, canvasElement.height);
-
-        // Draw ROIs on overlay
         drawROIs();
-
-        // Sample pixels for hit detection
         detectHits();
 
-        // Periodically run OCR for Lane Number (every ~30 frames)
-        if (!isScanningOCR && Math.random() < 0.033) {
+        if (!isScanningOCR && Math.random() < 0.02) {
             runLaneOCR();
         }
     } catch (e) {
-        console.error("Frame processing error:", e);
+        // Suppress frame drawing noise
     }
 
     requestAnimationFrame(processVideoFrame);
@@ -105,11 +147,8 @@ function processVideoFrame() {
 function drawROIs() {
     canvasCtx.strokeStyle = manualOverride ? '#ffc107' : '#00ff00';
     canvasCtx.lineWidth = 2;
-
-    // Lane Box
     canvasCtx.strokeRect(laneBoxROI.x, laneBoxROI.y, laneBoxROI.w, laneBoxROI.h);
 
-    // Targets
     targetROIs.forEach(t => {
         canvasCtx.strokeStyle = t.state ? '#0000ff' : '#ff0000';
         canvasCtx.strokeRect(t.x, t.y, t.w, t.h);
@@ -117,7 +156,8 @@ function drawROIs() {
 }
 
 async function runLaneOCR() {
-    if (!ocrWorker || manualOverride) return;
+    const worker = await getOCRWorker();
+    if (!worker || manualOverride || isScanningOCR) return;
     isScanningOCR = true;
     try {
         const imageData = canvasCtx.getImageData(laneBoxROI.x, laneBoxROI.y, laneBoxROI.w, laneBoxROI.h);
@@ -126,7 +166,7 @@ async function runLaneOCR() {
         tempCanvas.height = laneBoxROI.h;
         tempCanvas.getContext('2d').putImageData(imageData, 0, 0);
 
-        const { data: { text } } = await ocrWorker.recognize(tempCanvas);
+        const { data: { text } } = await worker.recognize(tempCanvas);
         const cleaned = text.replace(/\\D/g, '');
         if (cleaned) {
             const laneNum = parseInt(cleaned, 10);
@@ -153,10 +193,10 @@ function calibrateThreshold() {
         }
         const avgLum = totalLum / (imgData.data.length / 4);
         calibrationThreshold = avgLum * 0.85;
-        console.log("Calibrated threshold:", calibrationThreshold);
+        logDebug("Calibrated threshold: " + Math.round(calibrationThreshold));
         alert("Calibrated! Threshold set to " + Math.round(calibrationThreshold));
     } catch (err) {
-        console.error("Calibration error:", err);
+        logDebug("Calibration Error: " + err.message);
         alert("Calibration failed: Please start camera first.");
     }
 }
@@ -202,14 +242,11 @@ function handleTargetHit(targetNum, now) {
     if (!boutActive) {
         startBout(now);
     }
-
     shotCount++;
     targetOrderLog.push(targetNum);
-
     const split = lastHitTime ? (now - lastHitTime) : 0;
     splitTimesLog.push(split);
     lastHitTime = now;
-
     updateHUD();
 
     if (inactivityTimer) clearTimeout(inactivityTimer);
@@ -225,7 +262,7 @@ function startBout(now) {
     targetOrderLog = [];
     splitTimesLog = [];
     lastHitTime = now;
-    console.log("Bout started!");
+    logDebug("Bout started!");
 }
 
 function finalizeBout(reason) {
@@ -242,10 +279,9 @@ function finalizeBout(reason) {
         splitTimes: [...splitTimesLog]
     };
 
-    console.log("Bout finalized due to:", reason, boutData);
+    logDebug("Bout finalized: " + reason);
     saveBout(boutData);
-    alert("Bout finalized! Total Hits: " + shotCount + ". Saved to local storage.");
-    
+    alert("Bout finalized! Total Hits: " + shotCount);
     targetROIs.forEach(t => t.state = false);
     updateHUD();
 }
@@ -260,55 +296,12 @@ function updateHUD() {
     }
 }
 
-document.addEventListener("DOMContentLoaded", () => {
-    initOCR();
-    const startCamBtn = document.getElementById("start-camera-btn");
-    if (startCamBtn) startCamBtn.addEventListener("click", startCameraAndCV);
-
-    const calibrateBtn = document.getElementById("calibrate-btn");
-    if (calibrateBtn) calibrateBtn.addEventListener("click", calibrateThreshold);
-});
-
-// ==========================================
-// WORKER 2: OFFLINE STORAGE & GOOGLE SHEETS AUTO-SYNC
-// ==========================================
-
-const DB_NAME = "FencingScorerDB";
-const STORE_NAME = "bouts";
-const DB_VERSION = 1;
-
-let db = null;
-
-function initDB() {
-    return new Promise((resolve, reject) => {
-        const request = indexedDB.open(DB_NAME, DB_VERSION);
-        request.onerror = (event) => {
-            console.error("IndexedDB error:", event.target.error);
-            reject(event.target.error);
-        };
-        request.onsuccess = (event) => {
-            db = event.target.result;
-            console.log("IndexedDB initialized successfully.");
-            resolve(db);
-        };
-        request.onupgradeneeded = (event) => {
-            const database = event.target.result;
-            if (!database.objectStoreNames.contains(STORE_NAME)) {
-                const store = database.createObjectStore(STORE_NAME, { keyPath: "id", autoIncrement: true });
-                store.createIndex("timestamp", "timestamp", { unique: false });
-                store.createIndex("syncStatus", "syncStatus", { unique: false });
-                console.log("Object store 'bouts' created.");
-            }
-        };
-    });
-}
-
+// Storage & Sync
 async function saveBout(boutData) {
     if (!db) await initDB();
     return new Promise((resolve, reject) => {
         const transaction = db.transaction([STORE_NAME], "readwrite");
         const store = transaction.objectStore(STORE_NAME);
-        
         const record = {
             timestamp: boutData.timestamp || new Date().toISOString(),
             laneNumber: boutData.laneNumber || 1,
@@ -317,20 +310,14 @@ async function saveBout(boutData) {
             splitTimes: boutData.splitTimes || [],
             syncStatus: "pending"
         };
-
         const request = store.add(record);
         request.onsuccess = () => {
-            console.log("Bout saved locally:", record);
+            logDebug("Bout saved locally.");
             updateBoutHistoryUI();
             resolve(request.result);
-            if (navigator.onLine) {
-                syncBoutsWithCloud();
-            }
+            if (navigator.onLine) syncBoutsWithCloud();
         };
-        request.onerror = (event) => {
-            console.error("Error saving bout:", event.target.error);
-            reject(event.target.error);
-        };
+        request.onerror = (e) => reject(e.target.error);
     });
 }
 
@@ -341,57 +328,46 @@ async function getAllBouts() {
         const store = transaction.objectStore(STORE_NAME);
         const request = store.getAll();
         request.onsuccess = () => resolve(request.result);
-        request.onerror = (event) => reject(event.target.error);
+        request.onerror = (e) => reject(e.target.error);
     });
 }
 
 async function syncBoutsWithCloud() {
     const webAppUrl = localStorage.getItem("gas_webapp_url");
     if (!webAppUrl) {
-        console.warn("Google Apps Script Web App URL not configured.");
-        showSyncStatus("?? Google Sheets URL not configured in settings.", "warning");
+        logDebug("Google Apps Script URL not set.");
+        showSyncStatus("?? Google Sheets URL not configured.", "warning");
         return;
     }
-
     try {
         const bouts = await getAllBouts();
-        const pendingBouts = bouts.filter(b => b.syncStatus === "pending");
-
-        if (pendingBouts.length === 0) {
-            showSyncStatus("? All bouts already synced.", "success");
+        const pending = bouts.filter(b => b.syncStatus === "pending");
+        if (pending.length === 0) {
+            showSyncStatus("? All bouts synced.", "success");
             return;
         }
-
-        showSyncStatus("?? Syncing " + pendingBouts.length + " bout(s) to Google Sheets...", "info");
-
-        for (const bout of pendingBouts) {
-            const payload = {
-                id: bout.id,
-                timestamp: bout.timestamp,
-                laneNumber: bout.laneNumber,
-                totalHits: bout.totalHits,
-                targetOrder: JSON.stringify(bout.targetOrder),
-                splitTimes: JSON.stringify(bout.splitTimes)
-            };
-
+        showSyncStatus("?? Syncing " + pending.length + " bout(s)...", "info");
+        for (const bout of pending) {
             await fetch(webAppUrl, {
                 method: "POST",
                 mode: "no-cors",
-                headers: {
-                    "Content-Type": "application/json"
-                },
-                body: JSON.stringify(payload)
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({
+                    id: bout.id,
+                    timestamp: bout.timestamp,
+                    laneNumber: bout.laneNumber,
+                    totalHits: bout.totalHits,
+                    targetOrder: JSON.stringify(bout.targetOrder),
+                    splitTimes: JSON.stringify(bout.splitTimes)
+                })
             });
-
             await markBoutSynced(bout.id);
         }
-
-        showSyncStatus("? Sync completed successfully!", "success");
+        showSyncStatus("? Sync completed!", "success");
         updateBoutHistoryUI();
-
     } catch (err) {
-        console.error("Sync failed:", err);
-        showSyncStatus("? Sync failed. Will retry when online.", "error");
+        logDebug("Sync error: " + err.message);
+        showSyncStatus("? Sync failed.", "error");
     }
 }
 
@@ -400,96 +376,65 @@ async function markBoutSynced(id) {
     return new Promise((resolve, reject) => {
         const transaction = db.transaction([STORE_NAME], "readwrite");
         const store = transaction.objectStore(STORE_NAME);
-        const request = store.get(id);
-        request.onsuccess = () => {
-            const data = request.result;
+        const req = store.get(id);
+        req.onsuccess = () => {
+            const data = req.result;
             if (data) {
                 data.syncStatus = "synced";
                 store.put(data);
                 resolve();
             }
         };
-        request.onerror = (event) => reject(event.target.error);
+        req.onerror = (e) => reject(e.target.error);
     });
 }
-
-window.addEventListener("online", () => {
-    console.log("Network online. Triggering automatic sync...");
-    showSyncStatus("?? Back online. Auto-syncing bouts...", "info");
-    syncBoutsWithCloud();
-});
-
-window.addEventListener("offline", () => {
-    console.log("Network offline.");
-    showSyncStatus("?? Offline mode. Bouts saved locally.", "warning");
-});
 
 async function updateBoutHistoryUI() {
     const container = document.getElementById("bout-history-list");
     if (!container) return;
-
     const bouts = await getAllBouts();
     if (bouts.length === 0) {
         container.innerHTML = "<p class='text-muted'>No completed bouts recorded yet.</p>";
         return;
     }
-
     let html = "<div class='table-responsive'><table class='table table-dark table-striped table-sm'><thead><tr><th>ID</th><th>Time</th><th>Lane</th><th>Hits</th><th>Status</th><th>Targets</th></tr></thead><tbody>";
-    
     bouts.slice().reverse().forEach(b => {
-        const badgeClass = b.syncStatus === "synced" ? "badge bg-success" : "badge bg-warning text-dark";
-        html += "<tr>" +
-            "<td>#" + b.id + "</td>" +
-            "<td>" + new Date(b.timestamp).toLocaleTimeString() + "</td>" +
-            "<td>" + b.laneNumber + "</td>" +
-            "<td>" + b.totalHits + "</td>" +
-            "<td><span class='" + badgeClass + "'>" + b.syncStatus + "</span></td>" +
-            "<td>" + b.targetOrder.join(', ') + "</td>" +
-        "</tr>";
+        const badge = b.syncStatus === "synced" ? "badge bg-success" : "badge bg-warning text-dark";
+        html += "<tr><td>#" + b.id + "</td><td>" + new Date(b.timestamp).toLocaleTimeString() + "</td><td>" + b.laneNumber + "</td><td>" + b.totalHits + "</td><td><span class='" + badge + "'>" + b.syncStatus + "</span></td><td>" + b.targetOrder.join(', ') + "</td></tr>";
     });
     html += "</tbody></table></div>";
     container.innerHTML = html;
 }
 
 async function exportJSON() {
+    logDebug("Exporting JSON...");
     const bouts = await getAllBouts();
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(bouts, null, 2));
-    const downloadAnchor = document.createElement('a');
-    downloadAnchor.setAttribute("href", dataStr);
-    downloadAnchor.setAttribute("download", "fencing_bouts_" + Date.now() + ".json");
-    document.body.appendChild(downloadAnchor);
-    downloadAnchor.click();
-    downloadAnchor.remove();
+    const a = document.createElement('a');
+    a.href = dataStr;
+    a.download = "fencing_bouts_" + Date.now() + ".json";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
 }
 
 async function exportCSV() {
+    logDebug("Exporting CSV...");
     const bouts = await getAllBouts();
     if (bouts.length === 0) {
         alert("No bouts to export!");
         return;
     }
-
-    let csvContent = "data:text/csv;charset=utf-8,ID,Timestamp,Lane,TotalHits,TargetOrder,SplitTimes,SyncStatus\n";
+    let csv = "ID,Timestamp,Lane,TotalHits,TargetOrder,SplitTimes,SyncStatus\\n";
     bouts.forEach(b => {
-        const row = [
-            b.id,
-            "\"" + b.timestamp + "\"",
-            b.laneNumber,
-            b.totalHits,
-            "\"" + b.targetOrder.join(';') + "\"",
-            "\"" + b.splitTimes.join(';') + "\"",
-            b.syncStatus
-        ];
-        csvContent += row.join(",") + "\n";
+        csv += b.id + ",\"" + b.timestamp + "\"," + b.laneNumber + "," + b.totalHits + ",\"" + b.targetOrder.join(';') + "\",\"" + b.splitTimes.join(';') + "\"," + b.syncStatus + "\\n";
     });
-
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement('a');
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", "fencing_bouts_" + Date.now() + ".csv");
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    const a = document.createElement('a');
+    a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
+    a.download = "fencing_bouts_" + Date.now() + ".csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
 }
 
 function showSyncStatus(msg, type) {
@@ -501,25 +446,69 @@ function showSyncStatus(msg, type) {
     setTimeout(() => { el.style.display = "none"; }, 5000);
 }
 
+// IMMEDIATE DOM CONTENT LOADED BUTTON BINDING
 document.addEventListener("DOMContentLoaded", () => {
-    initDB().then(() => updateBoutHistoryUI());
-    
+    logDebug("DOMContentLoaded: Binding buttons immediately...");
+
+    initDB().then(() => updateBoutHistoryUI()).catch(e => logDebug("DB Init Err: " + e));
+
+    const startCamBtn = document.getElementById("start-camera-btn");
+    if (startCamBtn) {
+        startCamBtn.addEventListener("click", () => {
+            logDebug("Button Clicked: Start Camera");
+            startCameraAndCV();
+        });
+    }
+
+    const calibrateBtn = document.getElementById("calibrate-btn");
+    if (calibrateBtn) {
+        calibrateBtn.addEventListener("click", () => {
+            logDebug("Button Clicked: Calibrate");
+            calibrateThreshold();
+        });
+    }
+
     const syncBtn = document.getElementById("sync-now-btn");
-    if (syncBtn) syncBtn.addEventListener("click", syncBoutsWithCloud);
+    if (syncBtn) {
+        syncBtn.addEventListener("click", () => {
+            logDebug("Button Clicked: Sync Now");
+            syncBoutsWithCloud();
+        });
+    }
 
     const jsonBtn = document.getElementById("export-json-btn");
-    if (jsonBtn) jsonBtn.addEventListener("click", exportJSON);
+    if (jsonBtn) {
+        jsonBtn.addEventListener("click", () => {
+            logDebug("Button Clicked: Export JSON");
+            exportJSON();
+        });
+    }
 
     const csvBtn = document.getElementById("export-csv-btn");
-    if (csvBtn) csvBtn.addEventListener("click", exportCSV);
+    if (csvBtn) {
+        csvBtn.addEventListener("click", () => {
+            logDebug("Button Clicked: Export CSV");
+            exportCSV();
+        });
+    }
 
     const saveUrlBtn = document.getElementById("save-url-btn");
     if (saveUrlBtn) {
-        const input = document.getElementById("gas-url-input");
-        if (input) input.value = localStorage.getItem("gas_webapp_url") || "";
         saveUrlBtn.addEventListener("click", () => {
-            localStorage.setItem("gas_webapp_url", input.value.trim());
-            alert("Google Apps Script Web App URL saved successfully!");
+            logDebug("Button Clicked: Save URL");
+            const input = document.getElementById("gas-url-input");
+            if (input) {
+                localStorage.setItem("gas_webapp_url", input.value.trim());
+                alert("Google Apps Script Web App URL saved successfully!");
+                logDebug("GAS URL saved.");
+            }
         });
     }
+
+    const input = document.getElementById("gas-url-input");
+    if (input) {
+        input.value = localStorage.getItem("gas_webapp_url") || "";
+    }
+
+    logDebug("All button event listeners bound successfully.");
 });
