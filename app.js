@@ -90,66 +90,88 @@ function initDB() {
 }
 
 // Camera & Computer Vision
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
 async function startCameraAndCV() {
-    logDebug("v5: Requesting camera permissions...");
+    logDebug("v6: Requesting camera permissions synchronously...");
     
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        logDebug("v5 Error: getUserMedia not supported in this browser.");
-        alert("Camera API (getUserMedia) not supported in this browser/WebView. Please open in Safari or Chrome.");
+        logDebug("v6 Error: getUserMedia not supported.");
+        alert("Camera API (getUserMedia) not supported in this browser.");
         return;
     }
 
     videoElement = document.getElementById('camera-stream');
     canvasElement = document.getElementById('cv-canvas');
     if (!videoElement || !canvasElement) {
-        logDebug("v5 Error: Video or canvas element missing.");
+        logDebug("v6 Error: Video or canvas element missing.");
         return;
     }
     canvasCtx = canvasElement.getContext('2d');
 
-    // Force iOS Safari required attributes
-    videoElement.playsInline = true;
-    videoElement.muted = true;
-    videoElement.autoplay = true;
-    videoElement.setAttribute('playsinline', 'true');
-    videoElement.setAttribute('autoplay', 'true');
-    videoElement.setAttribute('muted', 'true');
-
-    let stream = null;
     try {
-        // Try strict environment camera first
-        try {
-            logDebug("v5: Trying facingMode: environment...");
-            stream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: 'environment' },
-                audio: false
-            });
-        } catch (errEnv) {
-            logDebug("v5: Environment camera failed. Trying any video camera...");
-            stream = await navigator.mediaDevices.getUserMedia({
+        logDebug("v6: Calling getUserMedia({ video: { facingMode: 'environment' }, audio: false })...");
+        let stream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: 'environment' },
+            audio: false
+        }).catch(async (errEnv) => {
+            logDebug("v6: Environment camera failed (" + errEnv.message + "). Trying default video...");
+            return await navigator.mediaDevices.getUserMedia({
                 video: true,
                 audio: false
             });
-        }
+        });
 
         if (!stream) {
-            throw new Error("Could not acquire media stream.");
+            throw new Error("Media stream is null.");
         }
 
+        logDebug("v6: Stream acquired successfully. Configuring video attributes...");
+        videoElement.playsInline = true;
+        videoElement.muted = true;
+        videoElement.autoplay = true;
+        videoElement.setAttribute('playsinline', 'true');
+        videoElement.setAttribute('autoplay', 'true');
+        videoElement.setAttribute('muted', 'true');
         videoElement.srcObject = stream;
-        logDebug("v5: Stream acquired. Calling video.play()...");
-        
+
+        logDebug("v6: Calling await videoElement.play()...");
         await videoElement.play();
-        logDebug("v5: Camera running successfully!");
+        logDebug("v6: Video playback active!");
         requestAnimationFrame(processVideoFrame);
 
     } catch (err) {
         const errDetails = (err.name || "Error") + ": " + (err.message || err);
-        logDebug("v5 Camera Failed: " + errDetails);
-        console.error("Camera access failed:", err);
-        alert("Camera Error: " + errDetails + "\\n\\nPlease check iPhone Settings > Safari > Camera permissions.");
+        logDebug("v6 Camera Error: " + errDetails);
+        console.error("Camera Error:", err);
+        alert("Camera Error: " + errDetails);
     }
 }
+
 
 function processVideoFrame() {
     if (!videoElement || videoElement.paused || videoElement.ended) return;
@@ -485,7 +507,44 @@ document.addEventListener("DOMContentLoaded", () => {
     const startCamBtn = document.getElementById("start-camera-btn");
     if (startCamBtn) {
         startCamBtn.addEventListener("click", () => {
-            logDebug("Button Clicked: Start Camera");
+            // (3) Make the Start Camera click handler call navigator.mediaDevices.getUserMedia as the VERY FIRST synchronous statement
+            logDebug("v6 Click: Synchronous getUserMedia initiated...");
+            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
+                    .then(stream => {
+                        logDebug("v6: Sync getUserMedia promise resolved.");
+                        const v = document.getElementById('camera-stream');
+                        if (v) {
+                            v.playsInline = true;
+                            v.muted = true;
+                            v.autoplay = true;
+                            v.srcObject = stream;
+                            v.play().then(() => {
+                                logDebug("v6: video.play() successful!");
+                                requestAnimationFrame(processVideoFrame);
+                            }).catch(e => {
+                                logDebug("v6 video.play() error: " + e.message);
+                            });
+                        }
+                    })
+                    .catch(err => {
+                        logDebug("v6 getUserMedia error: " + err.name + " - " + err.message);
+                        // Fallback to general getUserMedia
+                        navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+                            .then(stream => {
+                                const v = document.getElementById('camera-stream');
+                                if (v) {
+                                    v.playsInline = true;
+                                    v.muted = true;
+                                    v.srcObject = stream;
+                                    v.play().then(() => requestAnimationFrame(processVideoFrame));
+                                }
+                            })
+                            .catch(e2 => logDebug("v6 fallback error: " + e2.message));
+                    });
+            } else {
+                logDebug("v6 Error: getUserMedia not available.");
+            }
             startCameraAndCV();
         });
     }

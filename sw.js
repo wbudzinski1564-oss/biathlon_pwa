@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biathlon-v5';
+const CACHE_NAME = 'biathlon-v6';
 const ASSETS_TO_CACHE = [
     './index.html',
     './app.js',
