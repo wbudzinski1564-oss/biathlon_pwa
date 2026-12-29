@@ -30,6 +30,10 @@ let inactivityTimer = null;
 
 async function initOCR() {
     try {
+        if (typeof Tesseract === 'undefined') {
+            console.warn("Tesseract not loaded globally. Skipping offline OCR worker init.");
+            return;
+        }
         ocrWorker = await Tesseract.createWorker({
             workerPath: './vendor/worker.min.js',
             corePath: './vendor/core.js',
@@ -51,13 +55,22 @@ async function startCameraAndCV() {
     canvasCtx = canvasElement.getContext('2d');
 
     try {
-        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+        const constraints = {
+            video: {
+                facingMode: { ideal: 'environment' },
+                width: { ideal: 1280 },
+                height: { ideal: 720 }
+            },
+            audio: false
+        };
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
         videoElement.srcObject = stream;
+        videoElement.setAttribute('playsinline', true);
         await videoElement.play();
         requestAnimationFrame(processVideoFrame);
     } catch (err) {
         console.error("Camera access failed:", err);
-        alert("Camera access required for OCR and Target Scoring.");
+        alert("Camera access failed: " + err.message + ". Please ensure camera permissions are granted.");
     }
 }
 
@@ -69,17 +82,21 @@ function processVideoFrame() {
         canvasElement.height = videoElement.videoHeight || 480;
     }
 
-    canvasCtx.drawImage(videoElement, 0, 0, canvasElement.width, canvasElement.height);
+    try {
+        canvasCtx.drawImage(videoElement, 0, 0, canvasElement.width, canvasElement.height);
 
-    // Draw ROIs on overlay
-    drawROIs();
+        // Draw ROIs on overlay
+        drawROIs();
 
-    // Sample pixels for hit detection
-    detectHits();
+        // Sample pixels for hit detection
+        detectHits();
 
-    // Periodically run OCR for Lane Number (every ~30 frames)
-    if (!isScanningOCR && Math.random() < 0.033) {
-        runLaneOCR();
+        // Periodically run OCR for Lane Number (every ~30 frames)
+        if (!isScanningOCR && Math.random() < 0.033) {
+            runLaneOCR();
+        }
+    } catch (e) {
+        console.error("Frame processing error:", e);
     }
 
     requestAnimationFrame(processVideoFrame);
@@ -104,7 +121,6 @@ async function runLaneOCR() {
     isScanningOCR = true;
     try {
         const imageData = canvasCtx.getImageData(laneBoxROI.x, laneBoxROI.y, laneBoxROI.w, laneBoxROI.h);
-        // Create temporary canvas for OCR crop
         const tempCanvas = document.createElement('canvas');
         tempCanvas.width = laneBoxROI.w;
         tempCanvas.height = laneBoxROI.h;
@@ -136,11 +152,12 @@ function calibrateThreshold() {
             totalLum += (0.299 * r + 0.587 * g + 0.114 * b);
         }
         const avgLum = totalLum / (imgData.data.length / 4);
-        calibrationThreshold = avgLum * 0.85; // set threshold relative to current ambient light
+        calibrationThreshold = avgLum * 0.85;
         console.log("Calibrated threshold:", calibrationThreshold);
-        alert(Calibrated! Threshold set to \\);
+        alert("Calibrated! Threshold set to " + Math.round(calibrationThreshold));
     } catch (err) {
         console.error("Calibration error:", err);
+        alert("Calibration failed: Please start camera first.");
     }
 }
 
@@ -163,21 +180,19 @@ function detectHits() {
             }
         }
 
-        const isDark = (darkPixels / totalPixels) > 0.5; // >50% black
+        const isDark = (darkPixels / totalPixels) > 0.5;
         if (!isDark) allBlack = false;
 
-        // Debounce transition white -> black
         if (isDark && !target.state && (now - target.lastTransition > 200)) {
             target.state = true;
             target.lastTransition = now;
             handleTargetHit(index + 1, now);
         } else if (!isDark && target.state && (now - target.lastTransition > 200)) {
-            target.state = false; // reset when white again
+            target.state = false;
             target.lastTransition = now;
         }
     });
 
-    // Check pull-cord trigger (all 5 targets turn black simultaneously)
     if (allBlack && boutActive && (now - lastHitTime > 1000)) {
         finalizeBout("Pull-cord trigger");
     }
@@ -197,7 +212,6 @@ function handleTargetHit(targetNum, now) {
 
     updateHUD();
 
-    // Reset inactivity timer (auto finalize after 15s inactivity)
     if (inactivityTimer) clearTimeout(inactivityTimer);
     inactivityTimer = setTimeout(() => {
         if (boutActive) finalizeBout("Inactivity timeout");
@@ -230,9 +244,8 @@ function finalizeBout(reason) {
 
     console.log("Bout finalized due to:", reason, boutData);
     saveBout(boutData);
-    alert(Bout finalized! Total Hits: \\. Saved to local storage.);
+    alert("Bout finalized! Total Hits: " + shotCount + ". Saved to local storage.");
     
-    // Reset targets state
     targetROIs.forEach(t => t.state = false);
     updateHUD();
 }
@@ -243,7 +256,7 @@ function updateHUD() {
     if (hitsEl) hitsEl.textContent = shotCount;
     if (timerEl && boutStartTime) {
         const duration = ((Date.now() - boutStartTime) / 1000).toFixed(1);
-        timerEl.textContent = \\s;
+        timerEl.textContent = duration + "s";
     }
 }
 
@@ -254,7 +267,8 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const calibrateBtn = document.getElementById("calibrate-btn");
     if (calibrateBtn) calibrateBtn.addEventListener("click", calibrateThreshold);
-});\n\n
+});
+
 // ==========================================
 // WORKER 2: OFFLINE STORAGE & GOOGLE SHEETS AUTO-SYNC
 // ==========================================
@@ -265,7 +279,6 @@ const DB_VERSION = 1;
 
 let db = null;
 
-// Initialize IndexedDB
 function initDB() {
     return new Promise((resolve, reject) => {
         const request = indexedDB.open(DB_NAME, DB_VERSION);
@@ -290,7 +303,6 @@ function initDB() {
     });
 }
 
-// Save a completed bout
 async function saveBout(boutData) {
     if (!db) await initDB();
     return new Promise((resolve, reject) => {
@@ -301,9 +313,9 @@ async function saveBout(boutData) {
             timestamp: boutData.timestamp || new Date().toISOString(),
             laneNumber: boutData.laneNumber || 1,
             totalHits: boutData.totalHits || 0,
-            targetOrder: boutData.targetOrder || [], // shot-by-shot target order
-            splitTimes: boutData.splitTimes || [],     // split times between hits
-            syncStatus: "pending"                      // pending | synced
+            targetOrder: boutData.targetOrder || [],
+            splitTimes: boutData.splitTimes || [],
+            syncStatus: "pending"
         };
 
         const request = store.add(record);
@@ -311,7 +323,6 @@ async function saveBout(boutData) {
             console.log("Bout saved locally:", record);
             updateBoutHistoryUI();
             resolve(request.result);
-            // Attempt background sync if online
             if (navigator.onLine) {
                 syncBoutsWithCloud();
             }
@@ -323,7 +334,6 @@ async function saveBout(boutData) {
     });
 }
 
-// Fetch all saved bouts
 async function getAllBouts() {
     if (!db) await initDB();
     return new Promise((resolve, reject) => {
@@ -335,7 +345,6 @@ async function getAllBouts() {
     });
 }
 
-// Background sync manager & manual Sync Now button
 async function syncBoutsWithCloud() {
     const webAppUrl = localStorage.getItem("gas_webapp_url");
     if (!webAppUrl) {
@@ -353,7 +362,7 @@ async function syncBoutsWithCloud() {
             return;
         }
 
-        showSyncStatus(`?? Syncing ${pendingBouts.length} bout(s) to Google Sheets...`, "info");
+        showSyncStatus("?? Syncing " + pendingBouts.length + " bout(s) to Google Sheets...", "info");
 
         for (const bout of pendingBouts) {
             const payload = {
@@ -365,16 +374,15 @@ async function syncBoutsWithCloud() {
                 splitTimes: JSON.stringify(bout.splitTimes)
             };
 
-            const response = await fetch(webAppUrl, {
+            await fetch(webAppUrl, {
                 method: "POST",
-                mode: "no-cors", // Standard for simple Google Apps Script webhooks
+                mode: "no-cors",
                 headers: {
                     "Content-Type": "application/json"
                 },
                 body: JSON.stringify(payload)
             });
 
-            // Mark as synced locally
             await markBoutSynced(bout.id);
         }
 
@@ -387,7 +395,6 @@ async function syncBoutsWithCloud() {
     }
 }
 
-// Mark bout as synced in IndexedDB
 async function markBoutSynced(id) {
     if (!db) await initDB();
     return new Promise((resolve, reject) => {
@@ -406,7 +413,6 @@ async function markBoutSynced(id) {
     });
 }
 
-// Listen to online/offline events
 window.addEventListener("online", () => {
     console.log("Network online. Triggering automatic sync...");
     showSyncStatus("?? Back online. Auto-syncing bouts...", "info");
@@ -418,7 +424,6 @@ window.addEventListener("offline", () => {
     showSyncStatus("?? Offline mode. Bouts saved locally.", "warning");
 });
 
-// UI Helpers for Bout History Log & Export
 async function updateBoutHistoryUI() {
     const container = document.getElementById("bout-history-list");
     if (!container) return;
@@ -433,26 +438,25 @@ async function updateBoutHistoryUI() {
     
     bouts.slice().reverse().forEach(b => {
         const badgeClass = b.syncStatus === "synced" ? "badge bg-success" : "badge bg-warning text-dark";
-        html += `<tr>
-            <td>#\${b.id}</td>
-            <td>\${new Date(b.timestamp).toLocaleTimeString()}</td>
-            <td>\${b.laneNumber}</td>
-            <td>\${b.totalHits}</td>
-            <td><span class="\${badgeClass}">\${b.syncStatus}</span></td>
-            <td>\${b.targetOrder.join(', ')}</td>
-        </tr>`;
+        html += "<tr>" +
+            "<td>#" + b.id + "</td>" +
+            "<td>" + new Date(b.timestamp).toLocaleTimeString() + "</td>" +
+            "<td>" + b.laneNumber + "</td>" +
+            "<td>" + b.totalHits + "</td>" +
+            "<td><span class='" + badgeClass + "'>" + b.syncStatus + "</span></td>" +
+            "<td>" + b.targetOrder.join(', ') + "</td>" +
+        "</tr>";
     });
     html += "</tbody></table></div>";
     container.innerHTML = html;
 }
 
-// Export functions
 async function exportJSON() {
     const bouts = await getAllBouts();
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(bouts, null, 2));
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute("href", dataStr);
-    downloadAnchor.setAttribute("download", `fencing_bouts_\${Date.now()}.json`);
+    downloadAnchor.setAttribute("download", "fencing_bouts_" + Date.now() + ".json");
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
@@ -469,11 +473,11 @@ async function exportCSV() {
     bouts.forEach(b => {
         const row = [
             b.id,
-            `"\${b.timestamp}"`,
+            "\"" + b.timestamp + "\"",
             b.laneNumber,
             b.totalHits,
-            `"\${b.targetOrder.join(';')}"`,
-            `"\${b.splitTimes.join(';')}"`,
+            "\"" + b.targetOrder.join(';') + "\"",
+            "\"" + b.splitTimes.join(';') + "\"",
             b.syncStatus
         ];
         csvContent += row.join(",") + "\n";
@@ -482,7 +486,7 @@ async function exportCSV() {
     const encodedUri = encodeURI(csvContent);
     const link = document.createElement('a');
     link.setAttribute("href", encodedUri);
-    link.setAttribute("download", `fencing_bouts_\${Date.now()}.csv`);
+    link.setAttribute("download", "fencing_bouts_" + Date.now() + ".csv");
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -492,16 +496,14 @@ function showSyncStatus(msg, type) {
     const el = document.getElementById("sync-status-banner");
     if (!el) return;
     el.textContent = msg;
-    el.className = `alert alert-\${type === 'success' ? 'success' : type === 'warning' ? 'warning' : 'info'} mt-2`;
+    el.className = "alert alert-" + (type === 'success' ? 'success' : type === 'warning' ? 'warning' : 'info') + " mt-2";
     el.style.display = "block";
     setTimeout(() => { el.style.display = "none"; }, 5000);
 }
 
-// Initialize on load
 document.addEventListener("DOMContentLoaded", () => {
     initDB().then(() => updateBoutHistoryUI());
     
-    // Bind buttons if present
     const syncBtn = document.getElementById("sync-now-btn");
     if (syncBtn) syncBtn.addEventListener("click", syncBoutsWithCloud);
 
@@ -521,4 +523,3 @@ document.addEventListener("DOMContentLoaded", () => {
         });
     }
 });
-
