@@ -1,4 +1,4 @@
-const CACHE_NAME = 'biathlon-v8';
+﻿const CACHE_NAME = 'biathlon-v10';
 const ASSETS_TO_CACHE = [
     './index.html',
     './pwa/manifest.json',
