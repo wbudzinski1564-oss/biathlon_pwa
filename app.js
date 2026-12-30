@@ -519,6 +519,8 @@ function initDB() {
 // Camera & Computer Vision - Build v6 iOS Safari Fix
 
 // Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
 async function startCameraAndCV() {
     logDebug("v6: Requesting camera permissions synchronously...");
     
