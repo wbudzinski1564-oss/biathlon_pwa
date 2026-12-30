@@ -21,66 +21,56 @@
 <body>
     <nav class="navbar navbar-dark bg-dark mb-4">
         <div class="container-fluid">
-            <span class="navbar-brand mb-0 h1">?? Fencing & Biathlon Scorer <span class="badge bg-warning text-dark ms-2">Build v7 iOS Safari Fix</span></span>
-            <button id="force-update-btn" class="btn btn-sm btn-danger me-2">Force Update</button>
-            <button id="force-update-btn" class="btn btn-sm btn-danger me-2">Force Update</button>
-            <button id="force-update-btn" class="btn btn-sm btn-danger me-2">Force Update</button>
-            <button id="force-update-btn" class="btn btn-sm btn-danger me-2">Force Update</button>
-            <button id="force-update-btn" class="btn btn-sm btn-danger me-2">Force Update</button>
-            <button id="force-update-btn" class="btn btn-sm btn-danger me-2">Force Update</button>
-            <button id="force-update-btn" class="btn btn-sm btn-danger me-2">Force Update</button>
-            <button id="force-update-btn" class="btn btn-sm btn-danger me-2">Force Update</button>
-            <button id="force-update-btn" class="btn btn-sm btn-danger me-2">Force Update</button>
-            <button id="force-update-btn" class="btn btn-sm btn-danger me-2">Force Update</button>
-            <button id="force-update-btn" class="btn btn-sm btn-danger me-2">Force Update</button>
-            <button id="force-update-btn" class="btn btn-sm btn-danger me-2">Force Update</button>
-            <button id="force-update-btn" class="btn btn-sm btn-danger me-2">Force Update</button>
-            <button id="force-update-btn" class="btn btn-sm btn-danger me-2">Force Update</button>
-            <button id="force-update-btn" class="btn btn-sm btn-danger me-2">Force Update</button>
-            <button id="force-update-btn" class="btn btn-sm btn-danger me-2">Force Update</button>
-            <span id="sync-status-banner" class="badge bg-secondary">Offline Ready</span>
+            <span class="navbar-brand mb-0 h1">🎯 Fencing & Biathlon Scorer <span class="badge bg-warning text-dark ms-2">Build v8</span></span>
+            <button id="force-update-btn" onclick="handleForceUpdate()" class="btn btn-sm btn-danger me-2">Force Update</button>
         </div>
     </nav>
 
     <div class="container">
-        <!-- On-Screen Debug Status Bar -->
-        <div id="debug-status-bar">v7 Ready. Tap Start Camera.</div>
+        <!-- Debug Status Bar -->
+        <div id="debug-status-bar">[Initializing...] JS Booted OK (v8)</div>
 
-        <!-- Control Panel / Camera Stream -->
+        <!-- Camera & HUD Row -->
         <div class="row">
             <div class="col-lg-8 mb-4">
-                <div class="hud-card">
-                    <h4>Live Camera & CV Scanner</h4>
-                    <div class="mb-3">
-                        <button id="start-camera-btn" class="btn btn-primary me-2">Start Camera</button>
-                        <button id="calibrate-btn" class="btn btn-warning">Calibrate White/Black</button>
-                    </div>
-                    <div class="camera-container">
-                        <video id="camera-stream" playsinline autoplay muted></video>
-                        <canvas id="cv-canvas"></canvas>
-                    </div>
+                <div class="camera-container">
+                    <video id="camera-stream" playsinline muted autoplay></video>
+                    <canvas id="cv-canvas"></canvas>
+                </div>
+                <div class="mt-3 text-center">
+                    <button id="start-camera-btn" onclick="handleStartCamera()" class="btn btn-primary btn-lg me-2 mb-2">Start Camera</button>
+                    <button id="calibrate-btn" onclick="handleCalibrate()" class="btn btn-secondary btn-lg mb-2">Calibrate White/Black</button>
                 </div>
             </div>
 
-            <!-- HUD & Settings -->
             <div class="col-lg-4 mb-4">
                 <div class="hud-card">
-                    <h4>Bout HUD</h4>
-                    <ul class="list-unstyled">
-                        <li><strong>Lane:</strong> <span id="current-lane-display" class="badge bg-info text-dark">1</span></li>
-                        <li><strong>Hits:</strong> <span id="hud-hits" class="badge bg-success">0</span></li>
-                        <li><strong>Timer:</strong> <span id="hud-timer" class="badge bg-secondary">0.0s</span></li>
-                    </ul>
+                    <h4>Match HUD</h4>
+                    <hr class="border-secondary">
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Current Lane:</span>
+                        <strong id="current-lane-display" class="text-info">1</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Total Hits:</span>
+                        <strong id="hud-hits" class="text-success">0</strong>
+                    </div>
+                    <div class="d-flex justify-content-between mb-2">
+                        <span>Bout Timer:</span>
+                        <strong id="hud-timer" class="text-warning">0.0s</strong>
+                    </div>
                 </div>
 
                 <div class="hud-card">
-                    <h4>Cloud Sync Settings</h4>
+                    <h4>Cloud Sync</h4>
+                    <hr class="border-secondary">
+                    <div id="sync-status-banner" class="alert alert-info py-2" style="display:none;"></div>
                     <div class="mb-3">
                         <label for="gas-url-input" class="form-label">Google Apps Script Web App URL</label>
                         <input type="text" id="gas-url-input" class="form-control form-control-sm" placeholder="https://script.google.com/macros/s/.../exec">
                     </div>
-                    <button id="save-url-btn" class="btn btn-sm btn-outline-light me-2">Save URL</button>
-                    <button id="sync-now-btn" class="btn btn-sm btn-success">Sync Now</button>
+                    <button id="save-url-btn" onclick="handleSaveURL()" class="btn btn-sm btn-outline-light me-2">Save URL</button>
+                    <button id="sync-now-btn" onclick="handleSyncNow()" class="btn btn-sm btn-success">Sync Now</button>
                 </div>
             </div>
         </div>
@@ -92,8 +82,8 @@
                     <div class="d-flex justify-content-between align-items-center mb-3">
                         <h4 class="mb-0">Bout History Log</h4>
                         <div>
-                            <button id="export-json-btn" class="btn btn-sm btn-outline-secondary me-2">Export JSON</button>
-                            <button id="export-csv-btn" class="btn btn-sm btn-outline-secondary">Export CSV</button>
+                            <button id="export-json-btn" onclick="handleExportJSON()" class="btn btn-sm btn-outline-secondary me-2">Export JSON</button>
+                            <button id="export-csv-btn" onclick="handleExportCSV()" class="btn btn-sm btn-outline-secondary">Export CSV</button>
                         </div>
                     </div>
                     <div id="bout-history-list">
@@ -115,9 +105,599 @@
         }
     </script>
 
-    <!-- Tesseract.js Vendor -->
-    <script src="./vendor/tesseract.min.js"></script>
-    <!-- Main App Script -->
-    <script src="app.js"></script>
+    <!-- SELF-CONTAINED CORE APP SCRIPT (Build v8) -->
+    <script>
+        // Global error handler
+        window.onerror = function(msg, url, line, col, error) {
+            const errStr = "JS Error: " + msg + " (" + line + ":" + col + ")";
+            console.error("[GLOBAL ERROR]", errStr, error);
+            const bar = document.getElementById("debug-status-bar");
+            if (bar) {
+                bar.textContent = "[" + new Date().toLocaleTimeString() + "] " + errStr;
+            }
+        };
+
+        window.onunhandledrejection = function(event) {
+            const errStr = "Unhandled Rejection: " + (event.reason?.message || event.reason);
+            console.error("[UNHANDLED REJECTION]", event.reason);
+            const bar = document.getElementById("debug-status-bar");
+            if (bar) {
+                bar.textContent = "[" + new Date().toLocaleTimeString() + "] " + errStr;
+            }
+        };
+
+        function logDebug(msg) {
+            console.log("[DEBUG]", msg);
+            const bar = document.getElementById("debug-status-bar");
+            if (bar) {
+                bar.textContent = "[" + new Date().toLocaleTimeString() + "] " + msg;
+            }
+        }
+
+        // Immediately print boot message
+        logDebug("JS Booted OK (v8)");
+
+        let videoElement = null;
+        let canvasElement = null;
+        let canvasCtx = null;
+        let ocrWorker = null;
+        let isScanningOCR = false;
+        let manualOverride = false;
+        let calibrationThreshold = 128;
+
+        let laneBoxROI = { x: 50, y: 50, w: 100, h: 50 };
+        let targetROIs = [
+            { id: 1, x: 50, y: 150, w: 40, h: 40, state: false, lastTransition: 0 },
+            { id: 2, x: 100, y: 150, w: 40, h: 40, state: false, lastTransition: 0 },
+            { id: 3, x: 150, y: 150, w: 40, h: 40, state: false, lastTransition: 0 },
+            { id: 4, x: 200, y: 150, w: 40, h: 40, state: false, lastTransition: 0 },
+            { id: 5, x: 250, y: 150, w: 40, h: 40, state: false, lastTransition: 0 }
+        ];
+
+        let boutActive = false;
+        let boutStartTime = null;
+        let shotCount = 0;
+        let targetOrderLog = [];
+        let splitTimesLog = [];
+        let lastHitTime = null;
+        let inactivityTimer = null;
+
+        let db = null;
+        const DB_NAME = "FencingScorerDB";
+        const STORE_NAME = "bouts";
+        const DB_VERSION = 1;
+
+        // Lazy Tesseract OCR Initialization (loads Tesseract.js dynamically ONLY when OCR is invoked)
+        async function getOCRWorker() {
+            if (ocrWorker) return ocrWorker;
+            if (typeof Tesseract === 'undefined') {
+                logDebug("Loading Tesseract.js dynamically...");
+                await new Promise((resolve, reject) => {
+                    const script = document.createElement('script');
+                    script.src = './vendor/tesseract.min.js';
+                    script.onload = resolve;
+                    script.onerror = reject;
+                    document.head.appendChild(script);
+                });
+            }
+            try {
+                logDebug("Initializing Tesseract OCR lazily...");
+                ocrWorker = await Tesseract.createWorker({
+                    workerPath: './vendor/worker.min.js',
+                    corePath: './vendor/core.js',
+                    langPath: './vendor/'
+                });
+                await ocrWorker.loadLanguage('eng');
+                await ocrWorker.initialize('eng');
+                logDebug("Tesseract OCR initialized successfully.");
+                return ocrWorker;
+            } catch (err) {
+                logDebug("OCR Init Error: " + err.message);
+                console.error("OCR Init Error:", err);
+                return null;
+            }
+        }
+
+        // IndexedDB Initialization
+        function initDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+                request.onerror = (event) => {
+                    logDebug("IndexedDB error: " + event.target.error);
+                    reject(event.target.error);
+                };
+                request.onsuccess = (event) => {
+                    db = event.target.result;
+                    logDebug("IndexedDB initialized.");
+                    resolve(db);
+                };
+                request.onupgradeneeded = (event) => {
+                    const database = event.target.result;
+                    if (!database.objectStoreNames.contains(STORE_NAME)) {
+                        const store = database.createObjectStore(STORE_NAME, { keyPath: 'id', autoIncrement: true });
+                        store.createIndex("timestamp", "timestamp", { unique: false });
+                        store.createIndex("syncStatus", "syncStatus", { unique: false });
+                    }
+                };
+            });
+        }
+
+        // Camera & Computer Vision
+        async function handleStartCamera() {
+            logDebug("v8: Start Camera triggered.");
+            if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+                logDebug("v8 Error: getUserMedia not supported.");
+                alert("Camera API (getUserMedia) not supported in this browser.");
+                return;
+            }
+
+            videoElement = document.getElementById('camera-stream');
+            canvasElement = document.getElementById('cv-canvas');
+            if (!videoElement || !canvasElement) {
+                logDebug("v8 Error: Video or canvas element missing.");
+                return;
+            }
+            canvasCtx = canvasElement.getContext('2d');
+
+            try {
+                let stream = await navigator.mediaDevices.getUserMedia({
+                    video: { facingMode: 'environment' },
+                    audio: false
+                }).catch(async (errEnv) => {
+                    logDebug("v8: Environment camera failed (" + errEnv.message + "). Trying fallback video...");
+                    return await navigator.mediaDevices.getUserMedia({
+                        video: true,
+                        audio: false
+                    });
+                });
+
+                if (!stream) {
+                    throw new Error("Media stream is null.");
+                }
+
+                logDebug("v8: Stream acquired. Setting video attributes...");
+                videoElement.playsInline = true;
+                videoElement.muted = true;
+                videoElement.autoplay = true;
+                videoElement.setAttribute('playsinline', 'true');
+                videoElement.setAttribute('autoplay', 'true');
+                videoElement.setAttribute('muted', 'true');
+                videoElement.srcObject = stream;
+
+                await videoElement.play();
+                logDebug("v8: Video playback active!");
+                requestAnimationFrame(processVideoFrame);
+            } catch (err) {
+                const errDetails = (err.name || "Error") + ": " + (err.message || err);
+                logDebug("v8 Camera Error: " + errDetails);
+                console.error("Camera Error:", err);
+                alert("Camera Error: " + errDetails);
+            }
+        }
+
+        function processVideoFrame() {
+            if (!videoElement || videoElement.paused || videoElement.ended) return;
+
+            if (canvasElement.width !== videoElement.videoWidth || canvasElement.height !== videoElement.videoHeight) {
+                canvasElement.width = videoElement.videoWidth || 640;
+                canvasElement.height = videoElement.videoHeight || 480;
+            }
+
+            try {
+                canvasCtx.drawImage(videoElement, 0, 0, canvasElement.width, canvasElement.height);
+                drawROIs();
+                detectHits();
+
+                if (!isScanningOCR && Math.random() < 0.02) {
+                    runLaneOCR();
+                }
+            } catch (e) {
+                // Suppress frame drawing noise
+            }
+
+            requestAnimationFrame(processVideoFrame);
+        }
+
+        function drawROIs() {
+            canvasCtx.strokeStyle = manualOverride ? '#ffc107' : '#00ff00';
+            canvasCtx.lineWidth = 2;
+            canvasCtx.strokeRect(laneBoxROI.x, laneBoxROI.y, laneBoxROI.w, laneBoxROI.h);
+
+            targetROIs.forEach(t => {
+                canvasCtx.strokeStyle = t.state ? '#0000ff' : '#ff0000';
+                canvasCtx.strokeRect(t.x, t.y, t.w, t.h);
+            });
+        }
+
+        async function runLaneOCR() {
+            const worker = await getOCRWorker();
+            if (!worker || manualOverride || isScanningOCR) return;
+            isScanningOCR = true;
+            try {
+                const imageData = canvasCtx.getImageData(laneBoxROI.x, laneBoxROI.y, laneBoxROI.w, laneBoxROI.h);
+                const tempCanvas = document.createElement('canvas');
+                tempCanvas.width = laneBoxROI.w;
+                tempCanvas.height = laneBoxROI.h;
+                tempCanvas.getContext('2d').putImageData(imageData, 0, 0);
+
+                const { data: { text } } = await worker.recognize(tempCanvas);
+                const cleaned = text.replace(/\D/g, '');
+                if (cleaned) {
+                    const laneNum = parseInt(cleaned, 10);
+                    const laneDisplay = document.getElementById('current-lane-display');
+                    if (laneDisplay) laneDisplay.textContent = laneNum;
+                }
+            } catch (err) {
+                console.error("OCR recognition error:", err);
+            } finally {
+                isScanningOCR = false;
+            }
+        }
+
+        function handleCalibrate() {
+            logDebug("v8 Click: Calibrate clicked");
+            try {
+                const t1 = targetROIs[0];
+                const imgData = canvasCtx.getImageData(t1.x, t1.y, t1.w, t1.h);
+                let totalLum = 0;
+                for (let i = 0; i < imgData.data.length; i += 4) {
+                    const r = imgData.data[i];
+                    const g = imgData.data[i+1];
+                    const b = imgData.data[i+2];
+                    totalLum += (0.299 * r + 0.587 * g + 0.114 * b);
+                }
+                const avgLum = totalLum / (imgData.data.length / 4);
+                calibrationThreshold = avgLum * 0.85;
+                logDebug("Calibrated threshold: " + Math.round(calibrationThreshold));
+                alert("Calibrated! Threshold set to " + Math.round(calibrationThreshold));
+            } catch (err) {
+                logDebug("Calibration Error: " + err.message);
+                alert("Calibration failed: Please start camera first.");
+            }
+        }
+
+        function detectHits() {
+            const now = Date.now();
+            let allBlack = true;
+
+            targetROIs.forEach((target, index) => {
+                const imgData = canvasCtx.getImageData(target.x, target.y, target.w, target.h);
+                let darkPixels = 0;
+                const totalPixels = imgData.data.length / 4;
+
+                for (let i = 0; i < imgData.data.length; i += 4) {
+                    const r = imgData.data[i];
+                    const g = imgData.data[i+1];
+                    const b = imgData.data[i+2];
+                    const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+                    if (lum < calibrationThreshold) {
+                        darkPixels++;
+                    }
+                }
+
+                const isDark = (darkPixels / totalPixels) > 0.5;
+                if (!isDark) allBlack = false;
+
+                if (isDark && !target.state && (now - target.lastTransition > 200)) {
+                    target.state = true;
+                    target.lastTransition = now;
+                    handleTargetHit(index + 1, now);
+                } else if (!isDark && target.state && (now - target.lastTransition > 200)) {
+                    target.state = false;
+                    target.lastTransition = now;
+                }
+            });
+
+            if (allBlack && boutActive && (now - lastHitTime > 1000)) {
+                finalizeBout("Pull-cord trigger");
+            }
+        }
+
+        function handleTargetHit(targetNum, now) {
+            if (!boutActive) {
+                startBout(now);
+            }
+            shotCount++;
+            targetOrderLog.push(targetNum);
+            const split = lastHitTime ? (now - lastHitTime) : 0;
+            splitTimesLog.push(split);
+            lastHitTime = now;
+            updateHUD();
+
+            if (inactivityTimer) clearTimeout(inactivityTimer);
+            inactivityTimer = setTimeout(() => {
+                if (boutActive) finalizeBout("Inactivity timeout");
+            }, 15000);
+        }
+
+        function startBout(now) {
+            boutActive = true;
+            boutStartTime = now;
+            shotCount = 0;
+            targetOrderLog = [];
+            splitTimesLog = [];
+            lastHitTime = now;
+            logDebug("Bout started!");
+        }
+
+        function finalizeBout(reason) {
+            if (!boutActive) return;
+            boutActive = false;
+            if (inactivityTimer) clearTimeout(inactivityTimer);
+
+            const laneNum = parseInt(document.getElementById('current-lane-display')?.textContent || "1", 10);
+            const boutData = {
+                timestamp: new Date().toISOString(),
+                laneNumber: laneNum,
+                totalHits: shotCount,
+                targetOrder: [...targetOrderLog],
+                splitTimes: [...splitTimesLog]
+            };
+
+            logDebug("Bout finalized: " + reason);
+            saveBout(boutData);
+            alert("Bout finalized! Total Hits: " + shotCount);
+            targetROIs.forEach(t => t.state = false);
+            updateHUD();
+        }
+
+        function updateHUD() {
+            const hitsEl = document.getElementById('hud-hits');
+            const timerEl = document.getElementById('hud-timer');
+            if (hitsEl) hitsEl.textContent = shotCount;
+            if (timerEl && boutStartTime) {
+                const duration = ((Date.now() - boutStartTime) / 1000).toFixed(1);
+                timerEl.textContent = duration + "s";
+            }
+        }
+
+        // Storage & Sync
+        async function saveBout(boutData) {
+            if (!db) await initDB();
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction([STORE_NAME], "readwrite");
+                const store = transaction.objectStore(STORE_NAME);
+                const record = {
+                    timestamp: boutData.timestamp || new Date().toISOString(),
+                    laneNumber: boutData.laneNumber || 1,
+                    totalHits: boutData.totalHits || 0,
+                    targetOrder: boutData.targetOrder || [],
+                    splitTimes: boutData.splitTimes || [],
+                    syncStatus: "pending"
+                };
+                const request = store.add(record);
+                request.onsuccess = () => {
+                    logDebug("Bout saved locally.");
+                    updateBoutHistoryUI();
+                    resolve(request.result);
+                    if (navigator.onLine) syncBoutsWithCloud();
+                };
+                request.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        async function getAllBouts() {
+            if (!db) await initDB();
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction([STORE_NAME], "readonly");
+                const store = transaction.objectStore(STORE_NAME);
+                const request = store.getAll();
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        async function syncBoutsWithCloud() {
+            const webAppUrl = localStorage.getItem("gas_webapp_url");
+            if (!webAppUrl) {
+                logDebug("Google Apps Script URL not set.");
+                showSyncStatus("⚠️ Google Sheets URL not configured.", "warning");
+                return;
+            }
+            try {
+                const bouts = await getAllBouts();
+                const pending = bouts.filter(b => b.syncStatus === "pending");
+                if (pending.length === 0) {
+                    showSyncStatus("✅ All bouts synced.", "success");
+                    return;
+                }
+                showSyncStatus("🔄 Syncing " + pending.length + " bout(s)...", "info");
+                for (const bout of pending) {
+                    await fetch(webAppUrl, {
+                        method: "POST",
+                        mode: "no-cors",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                            id: bout.id,
+                            timestamp: bout.timestamp,
+                            laneNumber: bout.laneNumber,
+                            totalHits: bout.totalHits,
+                            targetOrder: JSON.stringify(bout.targetOrder),
+                            splitTimes: JSON.stringify(bout.splitTimes)
+                        })
+                    });
+                    await markBoutSynced(bout.id);
+                }
+                showSyncStatus("✅ Sync completed!", "success");
+                updateBoutHistoryUI();
+            } catch (err) {
+                logDebug("Sync error: " + err.message);
+                showSyncStatus("❌ Sync failed.", "error");
+            }
+        }
+
+        async function markBoutSynced(id) {
+            if (!db) await initDB();
+            return new Promise((resolve, reject) => {
+                const transaction = db.transaction([STORE_NAME], "readwrite");
+                const store = transaction.objectStore(STORE_NAME);
+                const req = store.get(id);
+                req.onsuccess = () => {
+                    const data = req.result;
+                    if (data) {
+                        data.syncStatus = "synced";
+                        store.put(data);
+                        resolve();
+                    }
+                };
+                req.onerror = (e) => reject(e.target.error);
+            });
+        }
+
+        async function updateBoutHistoryUI() {
+            const container = document.getElementById("bout-history-list");
+            if (!container) return;
+            const bouts = await getAllBouts();
+            if (bouts.length === 0) {
+                container.innerHTML = "<p class='text-muted'>No completed bouts recorded yet.</p>";
+                return;
+            }
+            let html = "<div class='table-responsive'><table class='table table-dark table-striped table-sm mb-0'><thead><tr><th>ID</th><th>Timestamp</th><th>Lane</th><th>Hits</th><th>Status</th></tr></thead><tbody>";
+            bouts.slice().reverse().forEach(b => {
+                const badge = b.syncStatus === "synced" ? "badge bg-success" : "badge bg-warning text-dark";
+                html += "<tr><td>#" + b.id + "</td><td>" + new Date(b.timestamp).toLocaleString() + "</td><td>" + b.laneNumber + "</td><td>" + b.totalHits + "</td><td><span class='" + badge + "'>" + b.syncStatus + "</span></td></tr>";
+            });
+            html += "</tbody></table></div>";
+            container.innerHTML = html;
+        }
+
+        function handleExportJSON() {
+            logDebug("v8: Export JSON triggered.");
+            exportJSON();
+        }
+
+        async function exportJSON() {
+            try {
+                const bouts = await getAllBouts();
+                logDebug("v8: Found " + bouts.length + " bouts for JSON export.");
+                const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(bouts, null, 2));
+                const a = document.createElement('a');
+                a.href = dataStr;
+                a.download = "fencing_bouts_" + Date.now() + ".json";
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                logDebug("v8: JSON export successful.");
+            } catch (err) {
+                logDebug("v8 Export JSON Error: " + err.message);
+                alert("Export JSON Error: " + err.message);
+            }
+        }
+
+        function handleExportCSV() {
+            logDebug("v8: Export CSV triggered.");
+            exportCSV();
+        }
+
+        async function exportCSV() {
+            try {
+                const bouts = await getAllBouts();
+                logDebug("v8: Found " + bouts.length + " bouts for CSV export.");
+                let csv = "ID,Timestamp,Lane,TotalHits,TargetOrder,SplitTimes,SyncStatus\n";
+                bouts.forEach(b => {
+                    csv += b.id + ",\"" + b.timestamp + "\"," + b.laneNumber + "," + b.totalHits + ",\"" + JSON.stringify(b.targetOrder).replace(/"/g, '""') + "\",\"" + JSON.stringify(b.splitTimes).replace(/"/g, '""') + "\"," + b.syncStatus + "\n";
+                });
+                const a = document.createElement('a');
+                a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
+                a.download = "fencing_bouts_" + Date.now() + ".csv";
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                logDebug("v8: CSV export successful.");
+            } catch (err) {
+                logDebug("v8 Export CSV Error: " + err.message);
+                alert("Export CSV Error: " + err.message);
+            }
+        }
+
+        function handleSaveURL() {
+            logDebug("v8: Save URL triggered.");
+            const input = document.getElementById("gas-url-input");
+            if (input) {
+                localStorage.setItem("gas_webapp_url", input.value.trim());
+                alert("Google Apps Script Web App URL saved successfully!");
+                logDebug("GAS URL saved.");
+            }
+        }
+
+        function handleSyncNow() {
+            logDebug("v8: Sync Now triggered.");
+            syncBoutsWithCloud();
+        }
+
+        function handleForceUpdate() {
+            logDebug("v8: Force Update triggered.");
+            if ('serviceWorker' in navigator) {
+                navigator.serviceWorker.getRegistrations().then(registrations => {
+                    for (let registration of registrations) {
+                        registration.unregister();
+                    }
+                });
+            }
+            if ('caches' in window) {
+                caches.keys().then(names => {
+                    for (let name of names) {
+                        caches.delete(name);
+                    }
+                });
+            }
+            logDebug("v8: Service workers unregistered and caches cleared. Reloading...");
+            setTimeout(() => {
+                window.location.href = window.location.pathname + "?v=8&t=" + Date.now();
+            }, 500);
+        }
+
+        function showSyncStatus(msg, type) {
+            const el = document.getElementById("sync-status-banner");
+            if (!el) return;
+            el.textContent = msg;
+            el.className = "alert alert-" + (type === 'success' ? 'success' : type === 'warning' ? 'warning' : type === 'error' ? 'danger' : 'info') + " py-2";
+            el.style.display = "block";
+            setTimeout(() => { el.style.display = "none"; }, 5000);
+        }
+
+        // DOM Content Loaded Event Binding & Initialization
+        document.addEventListener("DOMContentLoaded", () => {
+            logDebug("v8 DOMContentLoaded: Binding fallback listeners and initializing DB...");
+            
+            // Fallback button binding via addEventListener
+            const map = {
+                "start-camera-btn": handleStartCamera,
+                "calibrate-btn": handleCalibrate,
+                "save-url-btn": handleSaveURL,
+                "sync-now-btn": handleSyncNow,
+                "export-json-btn": handleExportJSON,
+                "export-csv-btn": handleExportCSV,
+                "force-update-btn": handleForceUpdate
+            };
+
+            for (const [id, fn] of Object.entries(map)) {
+                const btn = document.getElementById(id);
+                if (btn) {
+                    btn.addEventListener("click", (e) => {
+                        // Avoid double invocation if onclick attribute already triggered it
+                        if (btn.getAttribute('data-clicked') === 'true') {
+                            btn.removeAttribute('data-clicked');
+                            return;
+                        }
+                        fn();
+                    });
+                }
+            }
+
+            try {
+                const input = document.getElementById("gas-url-input");
+                if (input) {
+                    input.value = localStorage.getItem("gas_webapp_url") || "";
+                }
+            } catch (e) {}
+
+            try {
+                initDB().then(() => updateBoutHistoryUI()).catch(e => logDebug("DB Init Err: " + e.message));
+            } catch (dbErr) {
+                logDebug("DB Init Exception: " + dbErr.message);
+            }
+        });
+    </script>
 </body>
 </html>

@@ -1,7 +1,6 @@
-const CACHE_NAME = 'biathlon-v7';
+const CACHE_NAME = 'biathlon-v8';
 const ASSETS_TO_CACHE = [
     './index.html',
-    './app.js',
     './pwa/manifest.json',
     './vendor/tesseract.min.js',
     './vendor/worker.min.js',
