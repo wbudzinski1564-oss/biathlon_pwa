@@ -21,20 +21,20 @@
 <body>
     <nav class="navbar navbar-dark bg-dark mb-4">
         <div class="container-fluid">
-            <span class="navbar-brand mb-0 h1">🎯 Fencing & Biathlon Scorer <span class="badge bg-warning text-dark ms-2">Build v11</span></span>
-            <button id="force-update-btn" onclick="handleForceUpdate()" class="btn btn-sm btn-danger me-2">Force Update</button>
+            <span class="navbar-brand mb-0 h1">dYZ_ Fencing & Biathlon Scorer <span class="badge bg-warning text-dark ms-2">Build v11</span></span>
+            <button onclick="handleForceUpdate()" class="btn btn-sm btn-danger me-2">Force Update</button>
         </div>
     </nav>
 
     <div class="container">
         <!-- Debug Status Bar -->
-        <div id="debug-status-bar">[Initializing...] JS Booted OK (v8)</div>
+        <div id="debug-status-bar">[Initializing...] JS Booted OK (v9)</div>
 
         <!-- Camera & HUD Row -->
         <div class="row">
             <div class="col-lg-8 mb-4">
                 <div class="camera-container">
-                    <video id="camera-stream" playsinline muted autoplay></video>
+                    <video id="camera-stream" playsinline muted></video>
                     <canvas id="cv-canvas"></canvas>
                 </div>
                 <div class="mt-3 text-center">
@@ -69,8 +69,8 @@
                         <label for="gas-url-input" class="form-label">Google Apps Script Web App URL</label>
                         <input type="text" id="gas-url-input" class="form-control form-control-sm" placeholder="https://script.google.com/macros/s/.../exec">
                     </div>
-                    <button id="save-url-btn" onclick="handleSaveURL()" class="btn btn-sm btn-outline-light me-2">Save URL</button>
-                    <button id="sync-now-btn" onclick="handleSyncNow()" class="btn btn-sm btn-success">Sync Now</button>
+                    <button onclick="handleSaveURL()" class="btn btn-sm btn-outline-light me-2">Save URL</button>
+                    <button onclick="handleSyncNow()" class="btn btn-sm btn-success">Sync Now</button>
                 </div>
             </div>
         </div>
@@ -82,8 +82,8 @@
                     <div class="d-flex justify-content-between align-items-center mb-3">
                         <h4 class="mb-0">Bout History Log</h4>
                         <div>
-                            <button id="export-json-btn" onclick="handleExportJSON()" class="btn btn-sm btn-outline-secondary me-2">Export JSON</button>
-                            <button id="export-csv-btn" onclick="handleExportCSV()" class="btn btn-sm btn-outline-secondary">Export CSV</button>
+                            <button onclick="handleExportJSON()" class="btn btn-sm btn-outline-secondary me-2">Export JSON</button>
+                            <button onclick="handleExportCSV()" class="btn btn-sm btn-outline-secondary">Export CSV</button>
                         </div>
                     </div>
                     <div id="bout-history-list">
@@ -135,7 +135,7 @@
         }
 
         // Immediately print boot message
-        logDebug("JS Booted OK (v8)");
+        logDebug("JS Booted OK (v9)");
 
         let videoElement = null;
         let canvasElement = null;
@@ -144,6 +144,7 @@
         let isScanningOCR = false;
         let manualOverride = false;
         let calibrationThreshold = 128;
+        let isStartingCamera = false;
 
         let laneBoxROI = { x: 50, y: 50, w: 100, h: 50 };
         let targetROIs = [
@@ -167,7 +168,7 @@
         const STORE_NAME = "bouts";
         const DB_VERSION = 1;
 
-        // Lazy Tesseract OCR Initialization (loads Tesseract.js dynamically ONLY when OCR is invoked)
+        // Lazy Tesseract OCR Initialization
         async function getOCRWorker() {
             if (ocrWorker) return ocrWorker;
             if (typeof Tesseract === 'undefined') {
@@ -222,29 +223,46 @@
             });
         }
 
-        // Camera & Computer Vision
+        // Camera & Computer Vision with AbortError prevention
         async function handleStartCamera() {
-            logDebug("v8: Start Camera triggered.");
+            if (isStartingCamera) {
+                logDebug("v9: Camera start already in progress. Ignoring duplicate trigger.");
+                return;
+            }
+            isStartingCamera = true;
+            logDebug("v9: Start Camera triggered.");
+
             if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-                logDebug("v8 Error: getUserMedia not supported.");
+                logDebug("v9 Error: getUserMedia not supported.");
                 alert("Camera API (getUserMedia) not supported in this browser.");
+                isStartingCamera = false;
                 return;
             }
 
             videoElement = document.getElementById('camera-stream');
             canvasElement = document.getElementById('cv-canvas');
             if (!videoElement || !canvasElement) {
-                logDebug("v8 Error: Video or canvas element missing.");
+                logDebug("v9 Error: Video or canvas element missing.");
+                isStartingCamera = false;
                 return;
             }
             canvasCtx = canvasElement.getContext('2d');
 
             try {
+                // Stop any existing video tracks first
+                if (videoElement.srcObject) {
+                    const oldStream = videoElement.srcObject;
+                    if (oldStream.getTracks) {
+                        oldStream.getTracks().forEach(track => track.stop());
+                    }
+                    videoElement.srcObject = null;
+                }
+
                 let stream = await navigator.mediaDevices.getUserMedia({
                     video: { facingMode: 'environment' },
                     audio: false
                 }).catch(async (errEnv) => {
-                    logDebug("v8: Environment camera failed (" + errEnv.message + "). Trying fallback video...");
+                    logDebug("v9: Environment camera failed (" + errEnv.message + "). Trying fallback video...");
                     return await navigator.mediaDevices.getUserMedia({
                         video: true,
                         audio: false
@@ -255,23 +273,37 @@
                     throw new Error("Media stream is null.");
                 }
 
-                logDebug("v8: Stream acquired. Setting video attributes...");
+                logDebug("v9: Stream acquired. Setting video attributes...");
                 videoElement.playsInline = true;
                 videoElement.muted = true;
-                videoElement.autoplay = true;
                 videoElement.setAttribute('playsinline', 'true');
-                videoElement.setAttribute('autoplay', 'true');
                 videoElement.setAttribute('muted', 'true');
                 videoElement.srcObject = stream;
 
+                // Wait for loadedmetadata before calling play() to avoid AbortError on iOS Safari
+                await new Promise((resolve) => {
+                    if (videoElement.readyState >= 1) {
+                        resolve();
+                    } else {
+                        videoElement.onloadedmetadata = () => {
+                            videoElement.onloadedmetadata = null;
+                            resolve();
+                        };
+                        // Timeout fallback in case metadata event doesn't fire
+                        setTimeout(resolve, 1500);
+                    }
+                });
+
                 await videoElement.play();
-                logDebug("v8: Video playback active!");
+                logDebug("v9: Video playback active!");
                 requestAnimationFrame(processVideoFrame);
             } catch (err) {
                 const errDetails = (err.name || "Error") + ": " + (err.message || err);
-                logDebug("v8 Camera Error: " + errDetails);
+                logDebug("v9 Camera Error: " + errDetails);
                 console.error("Camera Error:", err);
                 alert("Camera Error: " + errDetails);
+            } finally {
+                isStartingCamera = false;
             }
         }
 
@@ -335,7 +367,7 @@
         }
 
         function handleCalibrate() {
-            logDebug("v8 Click: Calibrate clicked");
+            logDebug("v9 Click: Calibrate clicked");
             try {
                 const t1 = targetROIs[0];
                 const imgData = canvasCtx.getImageData(t1.x, t1.y, t1.w, t1.h);
@@ -491,17 +523,17 @@
             const webAppUrl = localStorage.getItem("gas_webapp_url");
             if (!webAppUrl) {
                 logDebug("Google Apps Script URL not set.");
-                showSyncStatus("⚠️ Google Sheets URL not configured.", "warning");
+                showSyncStatus("Google Sheets URL not configured.", "warning");
                 return;
             }
             try {
                 const bouts = await getAllBouts();
                 const pending = bouts.filter(b => b.syncStatus === "pending");
                 if (pending.length === 0) {
-                    showSyncStatus("✅ All bouts synced.", "success");
+                    showSyncStatus("All bouts synced.", "success");
                     return;
                 }
-                showSyncStatus("🔄 Syncing " + pending.length + " bout(s)...", "info");
+                showSyncStatus("Syncing " + pending.length + " bout(s)...", "info");
                 for (const bout of pending) {
                     await fetch(webAppUrl, {
                         method: "POST",
@@ -518,11 +550,11 @@
                     });
                     await markBoutSynced(bout.id);
                 }
-                showSyncStatus("✅ Sync completed!", "success");
+                showSyncStatus("Sync completed!", "success");
                 updateBoutHistoryUI();
             } catch (err) {
                 logDebug("Sync error: " + err.message);
-                showSyncStatus("❌ Sync failed.", "error");
+                showSyncStatus("Sync failed.", "error");
             }
         }
 
@@ -562,14 +594,14 @@
         }
 
         function handleExportJSON() {
-            logDebug("v8: Export JSON triggered.");
+            logDebug("v9: Export JSON triggered.");
             exportJSON();
         }
 
         async function exportJSON() {
             try {
                 const bouts = await getAllBouts();
-                logDebug("v8: Found " + bouts.length + " bouts for JSON export.");
+                logDebug("v9: Found " + bouts.length + " bouts for JSON export.");
                 const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(bouts, null, 2));
                 const a = document.createElement('a');
                 a.href = dataStr;
@@ -577,25 +609,25 @@
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
-                logDebug("v8: JSON export successful.");
+                logDebug("v9: JSON export successful.");
             } catch (err) {
-                logDebug("v8 Export JSON Error: " + err.message);
+                logDebug("v9 Export JSON Error: " + err.message);
                 alert("Export JSON Error: " + err.message);
             }
         }
 
         function handleExportCSV() {
-            logDebug("v8: Export CSV triggered.");
+            logDebug("v9: Export CSV triggered.");
             exportCSV();
         }
 
         async function exportCSV() {
             try {
                 const bouts = await getAllBouts();
-                logDebug("v8: Found " + bouts.length + " bouts for CSV export.");
+                logDebug("v9: Found " + bouts.length + " bouts for CSV export.");
                 let csv = "ID,Timestamp,Lane,TotalHits,TargetOrder,SplitTimes,SyncStatus\n";
                 bouts.forEach(b => {
-                    csv += b.id + ",\"" + b.timestamp + "\"," + b.laneNumber + "," + b.totalHits + ",\"" + JSON.stringify(b.targetOrder).replace(/"/g, '""') + "\",\"" + JSON.stringify(b.splitTimes).replace(/"/g, '""') + "\"," + b.syncStatus + "\n";
+                    csv += b.id + ","" + b.timestamp + ""," + b.laneNumber + "," + b.totalHits + ","" + JSON.stringify(b.targetOrder).replace(/"/g, '""') + "","" + JSON.stringify(b.splitTimes).replace(/"/g, '""') + ""," + b.syncStatus + "\n";
                 });
                 const a = document.createElement('a');
                 a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
@@ -603,15 +635,15 @@
                 document.body.appendChild(a);
                 a.click();
                 document.body.removeChild(a);
-                logDebug("v8: CSV export successful.");
+                logDebug("v9: CSV export successful.");
             } catch (err) {
-                logDebug("v8 Export CSV Error: " + err.message);
+                logDebug("v9 Export CSV Error: " + err.message);
                 alert("Export CSV Error: " + err.message);
             }
         }
 
         function handleSaveURL() {
-            logDebug("v8: Save URL triggered.");
+            logDebug("v9: Save URL triggered.");
             const input = document.getElementById("gas-url-input");
             if (input) {
                 localStorage.setItem("gas_webapp_url", input.value.trim());
@@ -621,12 +653,12 @@
         }
 
         function handleSyncNow() {
-            logDebug("v8: Sync Now triggered.");
+            logDebug("v9: Sync Now triggered.");
             syncBoutsWithCloud();
         }
 
         function handleForceUpdate() {
-            logDebug("v8: Force Update triggered.");
+            logDebug("v9: Force Update triggered.");
             if ('serviceWorker' in navigator) {
                 navigator.serviceWorker.getRegistrations().then(registrations => {
                     for (let registration of registrations) {
@@ -641,9 +673,9 @@
                     }
                 });
             }
-            logDebug("v8: Service workers unregistered and caches cleared. Reloading...");
+            logDebug("v9: Service workers unregistered and caches cleared. Reloading...");
             setTimeout(() => {
-                window.location.href = window.location.pathname + "?v=8&t=" + Date.now();
+                window.location.href = window.location.pathname + "?v=9&t=" + Date.now();
             }, 500);
         }
 
@@ -656,35 +688,9 @@
             setTimeout(() => { el.style.display = "none"; }, 5000);
         }
 
-        // DOM Content Loaded Event Binding & Initialization
+        // DOM Content Loaded Initialization (Zero duplicate event listeners)
         document.addEventListener("DOMContentLoaded", () => {
-            logDebug("v8 DOMContentLoaded: Binding fallback listeners and initializing DB...");
-            
-            // Fallback button binding via addEventListener
-            const map = {
-                "start-camera-btn": handleStartCamera,
-                "calibrate-btn": handleCalibrate,
-                "save-url-btn": handleSaveURL,
-                "sync-now-btn": handleSyncNow,
-                "export-json-btn": handleExportJSON,
-                "export-csv-btn": handleExportCSV,
-                "force-update-btn": handleForceUpdate
-            };
-
-            for (const [id, fn] of Object.entries(map)) {
-                const btn = document.getElementById(id);
-                if (btn) {
-                    btn.addEventListener("click", (e) => {
-                        // Avoid double invocation if onclick attribute already triggered it
-                        if (btn.getAttribute('data-clicked') === 'true') {
-                            btn.removeAttribute('data-clicked');
-                            return;
-                        }
-                        fn();
-                    });
-                }
-            }
-
+            logDebug("v9 DOMContentLoaded: Initializing DB...");
             try {
                 const input = document.getElementById("gas-url-input");
                 if (input) {
