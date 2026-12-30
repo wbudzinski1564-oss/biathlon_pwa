@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
@@ -21,7 +21,7 @@
 <body>
     <nav class="navbar navbar-dark bg-dark mb-4">
         <div class="container-fluid">
-            <span class="navbar-brand mb-0 h1">ðŸŽ¯ Fencing & Biathlon Scorer <span class="badge bg-warning text-dark ms-2">Build v10</span></span>
+            <span class="navbar-brand mb-0 h1">🎯 Fencing & Biathlon Scorer <span class="badge bg-warning text-dark ms-2">Build v9</span></span>
             <button id="force-update-btn" onclick="handleForceUpdate()" class="btn btn-sm btn-danger me-2">Force Update</button>
         </div>
     </nav>
@@ -105,7 +105,7 @@
         }
     </script>
 
-    <!-- SELF-CONTAINED CORE APP SCRIPT (Build v10) -->
+    <!-- SELF-CONTAINED CORE APP SCRIPT (Build v9) -->
     <script>
         // Global error handler
         window.onerror = function(msg, url, line, col, error) {
@@ -491,17 +491,17 @@
             const webAppUrl = localStorage.getItem("gas_webapp_url");
             if (!webAppUrl) {
                 logDebug("Google Apps Script URL not set.");
-                showSyncStatus("âš ï¸ Google Sheets URL not configured.", "warning");
+                showSyncStatus("⚠️ Google Sheets URL not configured.", "warning");
                 return;
             }
             try {
                 const bouts = await getAllBouts();
                 const pending = bouts.filter(b => b.syncStatus === "pending");
                 if (pending.length === 0) {
-                    showSyncStatus("âœ… All bouts synced.", "success");
+                    showSyncStatus("✅ All bouts synced.", "success");
                     return;
                 }
-                showSyncStatus("ðŸ”„ Syncing " + pending.length + " bout(s)...", "info");
+                showSyncStatus("🔄 Syncing " + pending.length + " bout(s)...", "info");
                 for (const bout of pending) {
                     await fetch(webAppUrl, {
                         method: "POST",
@@ -518,11 +518,11 @@
                     });
                     await markBoutSynced(bout.id);
                 }
-                showSyncStatus("âœ… Sync completed!", "success");
+                showSyncStatus("✅ Sync completed!", "success");
                 updateBoutHistoryUI();
             } catch (err) {
                 logDebug("Sync error: " + err.message);
-                showSyncStatus("âŒ Sync failed.", "error");
+                showSyncStatus("❌ Sync failed.", "error");
             }
         }
 
