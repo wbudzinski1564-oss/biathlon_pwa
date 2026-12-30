@@ -1,6 +1,25 @@
 // ==========================================
-// FENCING & BIATHLON OCR PWA - MAIN APP
+// FENCING & BIATHLON OCR PWA - MAIN APP (v7)
 // ==========================================
+
+window.onerror = function(msg, url, line, col, error) {
+    const errStr = "JS Error: " + msg + " (" + line + ":" + col + ")";
+    console.error("[GLOBAL ERROR]", errStr, error);
+    const bar = document.getElementById("debug-status-bar");
+    if (bar) {
+        bar.textContent = "[" + new Date().toLocaleTimeString() + "] " + errStr;
+    }
+};
+
+window.onunhandledrejection = function(event) {
+    const errStr = "Unhandled Rejection: " + (event.reason?.message || event.reason);
+    console.error("[UNHANDLED REJECTION]", event.reason);
+    const bar = document.getElementById("debug-status-bar");
+    if (bar) {
+        bar.textContent = "[" + new Date().toLocaleTimeString() + "] " + errStr;
+    }
+};
+
 
 let videoElement = null;
 let canvasElement = null;
@@ -90,6 +109,46 @@ function initDB() {
 }
 
 // Camera & Computer Vision
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
+
+// Camera & Computer Vision - Build v6 iOS Safari Fix
 
 // Camera & Computer Vision - Build v6 iOS Safari Fix
 
@@ -459,34 +518,44 @@ async function updateBoutHistoryUI() {
 }
 
 async function exportJSON() {
-    logDebug("Exporting JSON...");
-    const bouts = await getAllBouts();
-    const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(bouts, null, 2));
-    const a = document.createElement('a');
-    a.href = dataStr;
-    a.download = "fencing_bouts_" + Date.now() + ".json";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    logDebug("v7: Exporting JSON...");
+    try {
+        const bouts = await getAllBouts();
+        logDebug("v7: Found " + bouts.length + " bouts to export JSON.");
+        const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(bouts, null, 2));
+        const a = document.createElement('a');
+        a.href = dataStr;
+        a.download = "fencing_bouts_" + Date.now() + ".json";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        logDebug("v7: JSON export triggered successfully (" + bouts.length + " bouts).");
+    } catch (err) {
+        logDebug("v7 Export JSON Error: " + err.message);
+        alert("Export JSON Error: " + err.message);
+    }
 }
 
 async function exportCSV() {
-    logDebug("Exporting CSV...");
-    const bouts = await getAllBouts();
-    if (bouts.length === 0) {
-        alert("No bouts to export!");
-        return;
+    logDebug("v7: Exporting CSV...");
+    try {
+        const bouts = await getAllBouts();
+        logDebug("v7: Found " + bouts.length + " bouts to export CSV.");
+        let csv = "ID,Timestamp,Lane,TotalHits,TargetOrder,SplitTimes,SyncStatus\n";
+        bouts.forEach(b => {
+            csv += b.id + ","" + b.timestamp + ""," + b.laneNumber + "," + b.totalHits + ","" + (b.targetOrder || []).join(';') + "","" + (b.splitTimes || []).join(';') + ""," + b.syncStatus + "\n";
+        });
+        const a = document.createElement('a');
+        a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
+        a.download = "fencing_bouts_" + Date.now() + ".csv";
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        logDebug("v7: CSV export triggered successfully (" + bouts.length + " bouts).");
+    } catch (err) {
+        logDebug("v7 Export CSV Error: " + err.message);
+        alert("Export CSV Error: " + err.message);
     }
-    let csv = "ID,Timestamp,Lane,TotalHits,TargetOrder,SplitTimes,SyncStatus\\n";
-    bouts.forEach(b => {
-        csv += b.id + ",\"" + b.timestamp + "\"," + b.laneNumber + "," + b.totalHits + ",\"" + b.targetOrder.join(';') + "\",\"" + b.splitTimes.join(';') + "\"," + b.syncStatus + "\\n";
-    });
-    const a = document.createElement('a');
-    a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(csv);
-    a.download = "fencing_bouts_" + Date.now() + ".csv";
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
 }
 
 function showSyncStatus(msg, type) {
@@ -498,109 +567,173 @@ function showSyncStatus(msg, type) {
     setTimeout(() => { el.style.display = "none"; }, 5000);
 }
 
-// IMMEDIATE DOM CONTENT LOADED BUTTON BINDING
+// IMMEDIATE DOM CONTENT LOADED BUTTON BINDING (v7)
 document.addEventListener("DOMContentLoaded", () => {
-    logDebug("DOMContentLoaded: Binding buttons immediately...");
+    logDebug("v7 DOMContentLoaded: Binding all buttons immediately...");
 
-    initDB().then(() => updateBoutHistoryUI()).catch(e => logDebug("DB Init Err: " + e));
-
-    const startCamBtn = document.getElementById("start-camera-btn");
-    if (startCamBtn) {
-        startCamBtn.addEventListener("click", () => {
-            // (3) Make the Start Camera click handler call navigator.mediaDevices.getUserMedia as the VERY FIRST synchronous statement
-            logDebug("v6 Click: Synchronous getUserMedia initiated...");
-            if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
-                navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
-                    .then(stream => {
-                        logDebug("v6: Sync getUserMedia promise resolved.");
-                        const v = document.getElementById('camera-stream');
-                        if (v) {
-                            v.playsInline = true;
-                            v.muted = true;
-                            v.autoplay = true;
-                            v.srcObject = stream;
-                            v.play().then(() => {
-                                logDebug("v6: video.play() successful!");
-                                requestAnimationFrame(processVideoFrame);
-                            }).catch(e => {
-                                logDebug("v6 video.play() error: " + e.message);
-                            });
-                        }
-                    })
-                    .catch(err => {
-                        logDebug("v6 getUserMedia error: " + err.name + " - " + err.message);
-                        // Fallback to general getUserMedia
-                        navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+    // 1. Start Camera Button
+    try {
+        const startCamBtn = document.getElementById("start-camera-btn");
+        if (startCamBtn) {
+            startCamBtn.addEventListener("click", () => {
+                logDebug("v7 Click: Start Camera clicked");
+                try {
+                    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+                        navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false })
                             .then(stream => {
+                                logDebug("v7: getUserMedia success.");
                                 const v = document.getElementById('camera-stream');
                                 if (v) {
                                     v.playsInline = true;
                                     v.muted = true;
+                                    v.autoplay = true;
                                     v.srcObject = stream;
-                                    v.play().then(() => requestAnimationFrame(processVideoFrame));
+                                    v.play().then(() => {
+                                        logDebug("v7: video.play() active!");
+                                        requestAnimationFrame(processVideoFrame);
+                                    }).catch(e => logDebug("v7 video play error: " + e.message));
                                 }
                             })
-                            .catch(e2 => logDebug("v6 fallback error: " + e2.message));
+                            .catch(err => {
+                                logDebug("v7 getUserMedia env error: " + err.message);
+                                navigator.mediaDevices.getUserMedia({ video: true, audio: false })
+                                    .then(stream => {
+                                        const v = document.getElementById('camera-stream');
+                                        if (v) {
+                                            v.playsInline = true;
+                                            v.muted = true;
+                                            v.srcObject = stream;
+                                            v.play().then(() => requestAnimationFrame(processVideoFrame));
+                                        }
+                                    })
+                                    .catch(e2 => logDebug("v7 fallback error: " + e2.message));
+                            });
+                    } else {
+                        logDebug("v7 Error: getUserMedia undefined.");
+                    }
+                    startCameraAndCV();
+                } catch (exCam) {
+                    logDebug("v7 Start Camera inner error: " + exCam.message);
+                }
+            });
+        }
+    } catch (e1) {
+        logDebug("Bind Start Camera Error: " + e1.message);
+    }
+
+    // 2. Export JSON Button
+    try {
+        const jsonBtn = document.getElementById("export-json-btn");
+        if (jsonBtn) {
+            jsonBtn.addEventListener("click", () => {
+                logDebug("v7 Click: Export JSON clicked");
+                exportJSON();
+            });
+        }
+    } catch (e2) {
+        logDebug("Bind Export JSON Error: " + e2.message);
+    }
+
+    // 3. Export CSV Button
+    try {
+        const csvBtn = document.getElementById("export-csv-btn");
+        if (csvBtn) {
+            csvBtn.addEventListener("click", () => {
+                logDebug("v7 Click: Export CSV clicked");
+                exportCSV();
+            });
+        }
+    } catch (e3) {
+        logDebug("Bind Export CSV Error: " + e3.message);
+    }
+
+    // 4. Sync Now Button
+    try {
+        const syncBtn = document.getElementById("sync-now-btn");
+        if (syncBtn) {
+            syncBtn.addEventListener("click", () => {
+                logDebug("v7 Click: Sync Now clicked");
+                syncBoutsWithCloud();
+            });
+        }
+    } catch (e4) {
+        logDebug("Bind Sync Now Error: " + e4.message);
+    }
+
+    // 5. Save URL Button
+    try {
+        const saveUrlBtn = document.getElementById("save-url-btn");
+        if (saveUrlBtn) {
+            saveUrlBtn.addEventListener("click", () => {
+                logDebug("v7 Click: Save URL clicked");
+                const input = document.getElementById("gas-url-input");
+                if (input) {
+                    localStorage.setItem("gas_webapp_url", input.value.trim());
+                    alert("Google Apps Script Web App URL saved successfully!");
+                    logDebug("GAS URL saved.");
+                }
+            });
+        }
+    } catch (e5) {
+        logDebug("Bind Save URL Error: " + e5.message);
+    }
+
+    // 6. Calibrate Button
+    try {
+        const calibrateBtn = document.getElementById("calibrate-btn");
+        if (calibrateBtn) {
+            calibrateBtn.addEventListener("click", () => {
+                logDebug("v7 Click: Calibrate clicked");
+                calibrateThreshold();
+            });
+        }
+    } catch (e6) {
+        logDebug("Bind Calibrate Error: " + e6.message);
+    }
+
+    // 7. Force Update Button
+    try {
+        const forceUpdateBtn = document.getElementById("force-update-btn");
+        if (forceUpdateBtn) {
+            forceUpdateBtn.addEventListener("click", () => {
+                logDebug("v7 Click: Force Update clicked");
+                if ('serviceWorker' in navigator) {
+                    navigator.serviceWorker.getRegistrations().then(registrations => {
+                        for (let registration of registrations) {
+                            registration.unregister();
+                        }
                     });
-            } else {
-                logDebug("v6 Error: getUserMedia not available.");
-            }
-            startCameraAndCV();
-        });
+                }
+                if ('caches' in window) {
+                    caches.keys().then(names => {
+                        for (let name of names) {
+                            caches.delete(name);
+                        }
+                    });
+                }
+                logDebug("v7: Service workers unregistered and caches cleared. Reloading...");
+                setTimeout(() => {
+                    window.location.href = window.location.pathname + "?v=7&t=" + Date.now();
+                }, 500);
+            });
+        }
+    } catch (e7) {
+        logDebug("Bind Force Update Error: " + e7.message);
     }
 
-    const calibrateBtn = document.getElementById("calibrate-btn");
-    if (calibrateBtn) {
-        calibrateBtn.addEventListener("click", () => {
-            logDebug("Button Clicked: Calibrate");
-            calibrateThreshold();
-        });
-    }
+    try {
+        const input = document.getElementById("gas-url-input");
+        if (input) {
+            input.value = localStorage.getItem("gas_webapp_url"] || "";
+        }
+    } catch (e) {}
 
-    const syncBtn = document.getElementById("sync-now-btn");
-    if (syncBtn) {
-        syncBtn.addEventListener("click", () => {
-            logDebug("Button Clicked: Sync Now");
-            syncBoutsWithCloud();
-        });
-    }
+    logDebug("All button event listeners bound successfully before DB/OCR init.");
 
-    const jsonBtn = document.getElementById("export-json-btn");
-    if (jsonBtn) {
-        jsonBtn.addEventListener("click", () => {
-            logDebug("Button Clicked: Export JSON");
-            exportJSON();
-        });
+    // Now initialize DB and UI safely
+    try {
+        initDB().then(() => updateBoutHistoryUI()).catch(e => logDebug("DB Init Err: " + e.message));
+    } catch (dbErr) {
+        logDebug("DB Init Exception: " + dbErr.message);
     }
-
-    const csvBtn = document.getElementById("export-csv-btn");
-    if (csvBtn) {
-        csvBtn.addEventListener("click", () => {
-            logDebug("Button Clicked: Export CSV");
-            exportCSV();
-        });
-    }
-
-    const saveUrlBtn = document.getElementById("save-url-btn");
-    if (saveUrlBtn) {
-        saveUrlBtn.addEventListener("click", () => {
-            logDebug("Button Clicked: Save URL");
-            const input = document.getElementById("gas-url-input");
-            if (input) {
-                localStorage.setItem("gas_webapp_url", input.value.trim());
-                alert("Google Apps Script Web App URL saved successfully!");
-                logDebug("GAS URL saved.");
-            }
-        });
-    }
-
-    const input = document.getElementById("gas-url-input");
-    if (input) {
-        input.value = localStorage.getItem("gas_webapp_url") || "";
-    }
-
-    logDebug("All button event listeners bound successfully.");
 });
-
-
-
